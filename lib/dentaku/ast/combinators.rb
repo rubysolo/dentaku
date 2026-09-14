@@ -42,7 +42,7 @@ module Dentaku
             return settled(context, right.value(context)) if right_deps.empty? && right.pure?
           elsif right_deps.empty? && right.pure?
             right_value = right.value(context)
-            return settled(context, right_value) if decisive?(right_value)
+            return (left.pure? ? settled(context, right_value) : []) if decisive?(right_value)
           end
         rescue Dentaku::Error
           # a probe that raises cannot prune anything; the union below is what
@@ -118,6 +118,12 @@ module Dentaku
     class ExclusiveOr < Combinator
       def operator
         :xor
+      end
+
+      # both operands are always needed, so there is no guard to probe; the
+      # Combinator probe would settle this node to its right operand's value
+      def dependencies(context = {})
+        (left.dependencies(context) + right.dependencies(context)).uniq
       end
 
       # both operands are always needed, so nothing short-circuits
