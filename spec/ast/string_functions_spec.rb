@@ -108,6 +108,16 @@ describe Dentaku::AST::StringFunctions::Mid do
     expect(subject.type).to eq(:string)
   end
 
+  it 'raises an error when given a zero offset' do
+    subject = described_class.new(literal('abcdefg'), literal(0), literal(2))
+    expect { subject.value }.to raise_error(Dentaku::ArgumentError, /MID\(\) requires offset to be positive/)
+  end
+
+  it 'raises an error when given a negative offset' do
+    subject = described_class.new(literal('abcdefg'), literal(-1), literal(2))
+    expect { subject.value }.to raise_error(Dentaku::ArgumentError, /MID\(\) requires offset to be positive/)
+  end
+
   it 'raises an error when given a junk offset' do
     subject = described_class.new(literal('abcdefg'), literal('junk offset'), literal(2))
     expect { subject.value }.to raise_error(Dentaku::ArgumentError, "'junk offset' is not coercible to numeric")
