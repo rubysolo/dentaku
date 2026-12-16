@@ -51,5 +51,86 @@ module Dentaku
         !self.class.volatile? && args.all?(&:pure?)
       end
     end
+
+    # superclass of the classes FunctionRegistry#register generates: the
+    # methods live here so that registering a function only has to create an
+    # empty subclass and set its attributes
+    class RegisteredFunction < Function
+      def self.name=(name)
+        @name = name.to_s
+      end
+
+      def self.name
+        @name || super
+      end
+
+      # only the first registration of a given name claims the constant
+      # under Dentaku::AST::Function, so later ones stay anonymous and
+      # would otherwise render as "#<Class:0x...>" in error messages
+      def self.display_name=(display_name)
+        @display_name = display_name
+      end
+
+      def self.to_s
+        @display_name || super
+      end
+
+      def self.inspect
+        to_s
+      end
+
+      def self.implementation=(impl)
+        @implementation = impl
+      end
+
+      def self.implementation
+        @implementation
+      end
+
+      def self.type=(type)
+        @type = type
+      end
+
+      def self.type
+        @type
+      end
+
+      def self.callback=(callback)
+        @callback = callback
+      end
+
+      def self.callback
+        @callback
+      end
+
+      def self.volatile=(volatile)
+        @volatile = volatile
+      end
+
+      def self.volatile?
+        @volatile
+      end
+
+      def self.arity
+        @implementation.arity < 0 ? nil : @implementation.arity
+      end
+
+      def self.min_param_count
+        @implementation.parameters.select { |type, _name| type == :req }.count
+      end
+
+      def self.max_param_count
+        @implementation.parameters.select { |type, _name| type == :rest }.any? ? Float::INFINITY : @implementation.parameters.count
+      end
+
+      def value(context = {})
+        args = @args.map { |a| a.value(context) }
+        self.class.implementation.call(*args)
+      end
+
+      def type
+        self.class.type
+      end
+    end
   end
 end
