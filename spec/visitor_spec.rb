@@ -104,6 +104,7 @@ describe TestVisitor do
       :Literal,
       :Node,
       :Operation,
+      :RegisteredFunction,
       :StringFunctions,
       :RubyMath,
       :Enum,

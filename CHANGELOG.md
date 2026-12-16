@@ -1,5 +1,11 @@
 # Change Log
 
+## Unreleased
+- Registering a custom function is cheaper: generated classes inherit their
+  methods from `Dentaku::AST::RegisteredFunction` instead of each defining its
+  own copy. Creating a calculator, adding 50 functions and evaluating a formula
+  drops from 745µs / 2509 allocations to 377µs / 1409 allocations
+
 ## [v4.2.1] 2026-11-23
 - `ROUNDUP` and `ROUNDDOWN` no longer hang on a very negative precision.
   Since 4.2.0, `ROUNDUP(7, -1000000000)` built a billion-digit power of ten
