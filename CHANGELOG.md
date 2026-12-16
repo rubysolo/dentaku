@@ -1,6 +1,11 @@
 # Change Log
 
 ## Unreleased
+- Tokenizing is faster and allocates less: `TokenScanner.scanners` caches its
+  scanner list instead of rebuilding it on every token, conditional scanners
+  check their context predicate before running their regex, and single-token
+  matches skip intermediate array allocations. Uncached `Calculator#evaluate`
+  is ~20% faster with ~18–23% fewer tokenizer allocations
 - Registering a custom function is cheaper: generated classes inherit their
   methods from `Dentaku::AST::RegisteredFunction` instead of each defining its
   own copy. Creating a calculator, adding 50 functions and evaluating a formula

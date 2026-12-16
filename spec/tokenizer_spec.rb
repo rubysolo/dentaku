@@ -397,4 +397,121 @@ describe Dentaku::Tokenizer do
       expect(tokenizer.replace_aliases(input)).to eq('if(1,2,3)')
     end
   end
+
+  describe 'context-sensitive and scanner configuration edge cases' do
+    it 'distinguishes unary and binary minus across contexts' do
+      tokens = tokenizer.tokenize('2 - - -3')
+      expect(tokens.map(&:value)).to eq([2, :subtract, :negate, :negate, 3])
+
+      tokens = tokenizer.tokenize('a[0] - 1')
+      expect(tokens.map(&:value)).to eq(['a', :lbracket, 0, :rbracket, :subtract, 1])
+
+      tokens = tokenizer.tokenize('CASE x WHEN 1 THEN -1 ELSE -2 END - 3')
+      expect(tokens.map(&:value)).to eq([:open, 'x', :when, 1, :then, :negate, 1, :else, :negate, 2, :close, :subtract, 3])
+
+      tokens = tokenizer.tokenize('not -5')
+      expect(tokens.map(&:value)).to eq([:not, :negate, 5])
+    end
+
+    it 'tokenizes combinator keywords as functions or identifiers when operand is expected' do
+      %w[AND OR XOR].each do |kw|
+        tokens = tokenizer.tokenize("#{kw} (true, false)")
+        expect(tokens.map(&:category)).to eq(%i[function grouping logical grouping logical grouping])
+        expect(tokens.map(&:value)).to eq([kw.downcase.to_sym, :open, true, :comma, false, :close])
+      end
+
+      tokens = tokenizer.tokenize('a XOR (true)')
+      expect(tokens.map(&:category)).to eq(%i[identifier combinator grouping logical grouping])
+      expect(tokens.map(&:value)).to eq(['a', :xor, :open, true, :close])
+
+      tokens = tokenizer.tokenize('xor + 1')
+      expect(tokens.map(&:category)).to eq(%i[identifier operator numeric])
+      expect(tokens.map(&:value)).to eq(['xor', :add, 1])
+    end
+
+    it 'falls through from member_access to identifier after END and array literals' do
+      tokens = tokenizer.tokenize('CASE 1 WHEN 1 THEN a END.x')
+      expect(tokens.last.category).to eq(:identifier)
+      expect(tokens.last.value).to eq('.x')
+
+      tokens = tokenizer.tokenize('{1, 2}.a')
+      expect(tokens.last.category).to eq(:identifier)
+      expect(tokens.last.value).to eq('.a')
+    end
+
+    it 'respects raw_date_literals option without cache cross-contamination' do
+      date_tokens = tokenizer.tokenize('2020-01-01', raw_date_literals: true)
+      expect(date_tokens.map(&:category)).to eq([:datetime])
+
+      arith_tokens = tokenizer.tokenize('2020-01-01', raw_date_literals: false)
+      expect(arith_tokens.map(&:category)).to eq(%i[numeric operator numeric operator numeric])
+      expect(arith_tokens.map(&:value)).to eq([2020, :subtract, 1, :subtract, 1])
+
+      date_tokens_again = tokenizer.tokenize('2020-01-01', raw_date_literals: true)
+      expect(date_tokens_again.map(&:category)).to eq([:datetime])
+    end
+
+    it 'handles multibyte UTF-8 strings accurately' do
+      tokens = tokenizer.tokenize('"日本語" = "日本語"')
+      expect(tokens.map(&:category)).to eq(%i[string comparator string])
+      expect(tokens.map(&:value)).to eq(['日本語', :eq, '日本語'])
+    end
+
+    describe 'custom scanners' do
+      after { Dentaku::TokenScanner.register_default_scanners }
+
+      it 'uses custom unconditional scanners registered on TokenScanner' do
+        custom = Dentaku::TokenScanner.new(:identifier, '#\w+\b', ->(raw) { raw[1..].to_sym })
+        Dentaku::TokenScanner.register_scanner(:custom, custom)
+
+        tokens = tokenizer.tokenize('#apple + #pear')
+        expect(tokens.map(&:category)).to eq(%i[identifier operator identifier])
+        expect(tokens.map(&:value)).to eq([:apple, :add, :pear])
+      end
+
+      it 'falls through when a custom conditional scanner condition is false' do
+        # Matches "foo" only right after "+", otherwise should fall through to normal identifier
+        conditional = Dentaku::TokenScanner.new(
+          :string,
+          'foo\b',
+          ->(_raw) { 'matched_after_plus' },
+          ->(last_token) { last_token&.value == :add }
+        )
+        # Register before identifier by rebuilding scanner list
+        Dentaku::TokenScanner.register_scanners(%i[whitespace operator identifier])
+        # Put conditional before identifier
+        Dentaku::TokenScanner.register_scanners(%i[whitespace operator])
+        Dentaku::TokenScanner.register_scanner(:conditional_foo, conditional)
+        Dentaku::TokenScanner.register_scanner(:identifier, Dentaku::TokenScanner.identifier)
+
+        tokens = tokenizer.tokenize('foo + foo')
+        expect(tokens.map(&:category)).to eq(%i[identifier operator string])
+        expect(tokens.map(&:value)).to eq(['foo', :add, 'matched_after_plus'])
+      end
+
+      it 'handles custom scanners with start anchors' do
+        anchored = Dentaku::TokenScanner.new(:identifier, '^\$\w+\b', ->(raw) { raw[1..] })
+        Dentaku::TokenScanner.register_scanner(:anchored, anchored)
+
+        tokens = tokenizer.tokenize('$a + $b')
+        expect(tokens.map(&:category)).to eq(%i[identifier operator identifier])
+        expect(tokens.map(&:value)).to eq(['a', :add, 'b'])
+      end
+
+      it 'respects restricted TokenScanner.scanners=' do
+        Dentaku::TokenScanner.scanners = [:whitespace, :numeric]
+
+        expect(tokenizer.tokenize('1 2').map(&:value)).to eq([1, 2])
+        expect { tokenizer.tokenize('1 + 2') }.to raise_error(Dentaku::TokenizerError, /parse error at: '\+ 2'/)
+      end
+
+      it 'raises on zero-width custom scanner matches' do
+        zero_width = Dentaku::TokenScanner.new(:custom, '')
+        Dentaku::TokenScanner.register_scanners([])
+        Dentaku::TokenScanner.register_scanner(:zero_width, zero_width)
+
+        expect { tokenizer.tokenize('abc') }.to raise_error(Dentaku::TokenizerError, /zero-width/)
+      end
+    end
+  end
 end
