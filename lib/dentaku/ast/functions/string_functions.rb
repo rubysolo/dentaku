@@ -77,7 +77,7 @@ module Dentaku
         def value(context = {})
           string = @string.value(context).to_s
           offset = Dentaku::NumericParser.ensure_numeric!(@offset.value(context)).to_i
-          negative_argument_failure('MID', 'offset') if offset < 0
+          negative_argument_failure('MID', 'offset') if offset < 1
           length = Dentaku::NumericParser.ensure_numeric!(@length.value(context)).to_i
           negative_argument_failure('MID') if length < 0
           string[offset - 1, length].to_s
