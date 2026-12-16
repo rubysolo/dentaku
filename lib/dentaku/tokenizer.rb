@@ -17,12 +17,12 @@ module Dentaku
       input    = strip_comments(string.to_s.dup)
       input    = replace_aliases(input)
 
-      scanner_options = {
+      scanners = TokenScanner.scanners(
         raw_date_literals: options.fetch(:raw_date_literals, true)
-      }
+      )
 
       until input.empty?
-        scanned = TokenScanner.scanners(scanner_options).any? do |scanner|
+        scanned = scanners.any? do |scanner|
           scanned, input = scan(input, scanner)
           scanned
         end
@@ -43,14 +43,15 @@ module Dentaku
 
     def scan(string, scanner)
       if tokens = scanner.scan(string, last_token)
+        match_length = 0
         tokens.each do |token|
           if token.empty?
             fail! :unexpected_zero_width_match,
                   token_category: token.category, at: string
           end
 
-          @nesting += 1 if LPAREN == token
-          @nesting -= 1 if RPAREN == token
+          @nesting += 1 if token.open?
+          @nesting -= 1 if token.close?
           fail! :too_many_closing_parentheses if @nesting < 0
 
           # `a[0] .name` is rejected like `a .name`
@@ -58,9 +59,9 @@ module Dentaku
 
           @after_whitespace = token.is?(:whitespace)
           @tokens << token unless @after_whitespace
+          match_length += token.length
         end
 
-        match_length = tokens.map(&:length).reduce(:+)
         [true, string[match_length..-1]]
       else
         [false, string]

@@ -11,20 +11,29 @@ module Dentaku
       @category  = category
       @regexp    = %r{\A(#{ regexp })}i
       @converter = converter
-      @condition = condition || ->(*) { true }
+      @condition = condition
     end
 
     def scan(string, last_token = nil)
-      if (m = @regexp.match(string)) && @condition.call(last_token)
-        value = raw = m.to_s
-        value = @converter.call(raw) if @converter
+      return false unless (@condition.nil? || @condition.call(last_token)) && (m = @regexp.match(string))
 
-        return Array(value).map do |v|
-          Token === v ? v : Token.new(@category, v, raw)
+      raw = m.to_s
+      value = @converter ? @converter.call(raw) : raw
+
+      case value
+      when Token
+        [value]
+      when Array
+        value.map { |v| Token === v ? v : Token.new(@category, v, raw) }
+      when nil
+        []
+      else
+        if value.respond_to?(:to_ary) || value.respond_to?(:to_a)
+          Array(value).map { |v| Token === v ? v : Token.new(@category, v, raw) }
+        else
+          [Token.new(@category, value, raw)]
         end
       end
-
-      false
     end
 
     class << self
@@ -62,20 +71,23 @@ module Dentaku
         @scanners = scanner_ids.each_with_object({}) do |id, scanners|
           scanners[id] = self.send(id)
         end
+        @scanner_cache = {}
       end
 
       def register_scanner(id, scanner)
         @scanners[id] = scanner
+        @scanner_cache = {}
       end
 
       def scanners=(scanner_ids)
         @scanners.select! { |k, v| scanner_ids.include?(k) }
+        @scanner_cache = {}
       end
 
       def scanners(options = {})
-        raw_date_literals = options.fetch(:raw_date_literals, true)
-
-        @scanners.select { |k, _| raw_date_literals || k != :datetime }.values
+        raw_date_literals = options.fetch(:raw_date_literals, true) ? true : false
+        @scanner_cache[raw_date_literals] ||=
+          @scanners.select { |k, _| raw_date_literals || k != :datetime }.values.freeze
       end
 
       def whitespace
