@@ -15,7 +15,7 @@ jobs:
         - 'mise.toml' # the pinned dev Ruby (currently 4.0.7)
       fail-fast: false
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - uses: ruby/setup-ruby@v1
       with:
         ruby-version: "${{ matrix.ruby }}"
