@@ -1,6 +1,6 @@
 # Change Log
 
-## Unreleased
+## [UNRELEASED]
 - Tokenizing is faster and allocates less: `TokenScanner.scanners` caches its
   scanner list instead of rebuilding it on every token, conditional scanners
   check their context predicate before running their regex, and single-token
@@ -536,7 +536,14 @@ OTHER CHANGES
 ## [v0.1.0] 2012-01-20
 - initial release
 
-[UNRELEASED]: https://github.com/rubysolo/dentaku/compare/v3.5.7...HEAD
+[UNRELEASED]: https://github.com/rubysolo/dentaku/compare/v4.2.1...HEAD
+[v4.2.1]: https://github.com/rubysolo/dentaku/compare/v4.2.0...v4.2.1
+[v4.2.0]: https://github.com/rubysolo/dentaku/compare/v4.1.0...v4.2.0
+[v4.1.0]: https://github.com/rubysolo/dentaku/compare/v4.0.2...v4.1.0
+[v4.0.2]: https://github.com/rubysolo/dentaku/compare/v4.0.1...v4.0.2
+[v4.0.1]: https://github.com/rubysolo/dentaku/compare/v4.0.0...v4.0.1
+[v4.0.0]: https://github.com/rubysolo/dentaku/compare/v3.5.8...v4.0.0
+[v3.5.8]: https://github.com/rubysolo/dentaku/compare/v3.5.7...v3.5.8
 [v3.5.7]: https://github.com/rubysolo/dentaku/compare/v3.5.6...v3.5.7
 [v3.5.6]: https://github.com/rubysolo/dentaku/compare/v3.5.5...v3.5.6
 [v3.5.5]: https://github.com/rubysolo/dentaku/compare/v3.5.4...v3.5.5
