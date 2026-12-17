@@ -607,7 +607,7 @@ LICENSE
 
 (The MIT License)
 
-Copyright © 2012-2022 Solomon White
+Copyright © 2012-2026 Solomon White
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
 this software and associated documentation files (the ‘Software’), to deal in
