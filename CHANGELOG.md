@@ -1,6 +1,11 @@
 # Change Log
 
 ## [UNRELEASED]
+
+## [v4.2.2] 2026-12-17
+- `MID` with an offset of `0` now raises `Dentaku::ArgumentError`, like any
+  other non-positive offset, instead of reading from the end of the string
+  (`MID("hello", 0, 3)` returned `"o"`) (#378, thanks @amalsaidov)
 - Tokenizing is faster and allocates less: `TokenScanner.scanners` caches its
   scanner list instead of rebuilding it on every token, conditional scanners
   check their context predicate before running their regex, and single-token
@@ -536,7 +541,8 @@ OTHER CHANGES
 ## [v0.1.0] 2012-01-20
 - initial release
 
-[UNRELEASED]: https://github.com/rubysolo/dentaku/compare/v4.2.1...HEAD
+[UNRELEASED]: https://github.com/rubysolo/dentaku/compare/v4.2.2...HEAD
+[v4.2.2]: https://github.com/rubysolo/dentaku/compare/v4.2.1...v4.2.2
 [v4.2.1]: https://github.com/rubysolo/dentaku/compare/v4.2.0...v4.2.1
 [v4.2.0]: https://github.com/rubysolo/dentaku/compare/v4.1.0...v4.2.0
 [v4.1.0]: https://github.com/rubysolo/dentaku/compare/v4.0.2...v4.1.0
