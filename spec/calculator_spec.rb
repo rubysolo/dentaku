@@ -1273,6 +1273,21 @@ describe Dentaku::Calculator do
       expect(calculator.evaluate!('ALL(items, i, i > 0 AND flag)', items: [1, -1], i: 5, flag: true)).to eq(false)
       expect(calculator.evaluate!('REDUCE(items, m, i, m + IF(flag, 0, i), 0)', items: [1, 2], i: 5, flag: false)).to eq(3)
     end
+
+    it 'does not trigger FlatHash flattening for flat contexts' do
+      expect(Dentaku::FlatHash).not_to receive(:from_hash_with_intermediates)
+      expect(calculator.evaluate!('a + b', a: 1, b: 2)).to eq(3)
+      expect(calculator.dependencies('a + c', a: 1)).to eq(['c'])
+    end
+
+    it 'restores or removes the probe cache after an error and across re-entrant calls' do
+      calculator.add_function(:reenter, :numeric, ->(x) { calculator.evaluate!('x + 1', x: x) })
+      expect(calculator.evaluate!('probe(1) > 0 AND reenter(2) > 0')).to eq(true)
+      expect(calculator.memory).not_to have_key(Dentaku::AST::Node::PROBE_CACHE_KEY)
+
+      expect { calculator.evaluate!('1 / 0') }.to raise_error(Dentaku::ZeroDivisionError)
+      expect(calculator.memory).not_to have_key(Dentaku::AST::Node::PROBE_CACHE_KEY)
+    end
   end
 
   describe 'aliases' do

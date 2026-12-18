@@ -79,20 +79,33 @@ module Dentaku
       return evaluate_array!(expression, context, &block) if expression.is_a? Array
       return expression.transform_values { |e| evaluate!(e, context, &block) } if expression.is_a? Hash
 
-      # guards probed while resolving dependencies stay settled for this one
-      # evaluation (Node#settled); FlatHash keeps the hash by identity, so the
-      # nodes write into the object stored here
-      store(context.merge(AST::Node::PROBE_CACHE_KEY => {})) do
+      store(context) do
         node = ast(expression)
-        unbound = node.dependencies(memory)
+        with_probe_cache do
+          unbound = node.dependencies(memory)
 
-        unless unbound.empty?
-          raise UnboundVariableError.new(unbound),
-                "no value provided for variables: #{unbound.uniq.join(', ')}"
+          unless unbound.empty?
+            raise UnboundVariableError.new(unbound),
+                  "no value provided for variables: #{unbound.uniq.join(', ')}"
+          end
+
+          node.value(memory)
         end
-
-        node.value(memory)
       end
+    end
+
+    # guards probed while resolving dependencies stay settled for this one
+    # evaluation (Node#settled). Assigned directly onto `memory` rather than
+    # merged into `context` so `store` does not treat a flat context as nested
+    # and run `FlatHash.from_hash_with_intermediates` on every call.
+    private def with_probe_cache
+      key = AST::Node::PROBE_CACHE_KEY
+      had_key = memory.key?(key)
+      previous = memory[key]
+      memory[key] = {}
+      yield
+    ensure
+      had_key ? memory[key] = previous : memory.delete(key)
     end
 
     private def evaluate_array!(expression, data = {}, &block)
@@ -109,9 +122,11 @@ module Dentaku
 
     def dependencies(expression, context = {})
       # dup inside the block: `store` now restores in place, so the caller
-      # needs its own copy of the merged context rather than the live memory
-      probe_cache = { AST::Node::PROBE_CACHE_KEY => {} }
-      test_context = context.nil? ? probe_cache : store(context.merge(probe_cache)) { memory.dup }
+      # needs its own copy of the merged context rather than the live memory.
+      # Assign the probe cache after `store` so a flat context is not treated
+      # as nested by `FlatHash`.
+      test_context = context.nil? ? {} : store(context) { memory.dup }
+      test_context[AST::Node::PROBE_CACHE_KEY] = {}
 
       case expression
       when Dentaku::AST::Node
