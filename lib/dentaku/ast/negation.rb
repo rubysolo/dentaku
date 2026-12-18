@@ -17,7 +17,7 @@ module Dentaku
       end
 
       def value(context = {})
-        cast(@node.value(context)) * -1
+        calculate(@node.value(context), -1)
       end
 
       def type

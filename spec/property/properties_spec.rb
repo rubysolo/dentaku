@@ -896,5 +896,17 @@ RSpec.describe 'dentaku properties' do
       expect { calculator.solve!(a: '1', b: '1 +') }.to raise_error(Dentaku::ParseError) { |e| expect(e.assigned_to).to eq('b') }
       expect { calculator.solve!(a: '1', b: '@@@') }.to raise_error(Dentaku::TokenizerError) { |e| expect(e.assigned_to).to eq('b') }
     end
+
+    it 'raises ParseError (not NoMethodError) on stray CASE keywords or mismatched delimiters' do
+      ['else 0 end', 'then 0 end', 'then 0 when 1', 'then 0 else 1', 'when 1', 'end', '( if ] )', '( 1 } )', '( 1 ] )'].each do |expr|
+        expect { calculator.evaluate!(expr) }.to raise_error(Dentaku::ParseError)
+        expect(calculator.evaluate(expr)).to be_nil
+      end
+    end
+
+    it 'wraps negating an array as Dentaku::ArgumentError instead of raw ::ArgumentError' do
+      expect { calculator.evaluate!('-x', x: []) }.to raise_error(Dentaku::ArgumentError)
+      expect(calculator.evaluate('-x', x: [1, 2])).to be_nil
+    end
   end
 end
