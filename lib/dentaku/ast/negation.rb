@@ -58,7 +58,7 @@ module Dentaku
       # static dependency check: this runs at parse time, and evaluating
       # short-circuit guards here would execute user functions (#197)
       def valid_node?(node)
-        node && (node.dependencies(Node::STATIC_CONTEXT).any? || node.type == :numeric)
+        node && (node.dependencies(Node::STATIC_CONTEXT).any? || node.type == :numeric || node.type.nil?)
       end
     end
   end

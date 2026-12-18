@@ -1,5 +1,6 @@
 require 'bigdecimal'
 require 'time'
+require 'dentaku/exceptions'
 require 'dentaku/token'
 require 'dentaku/numeric_parser'
 
@@ -100,7 +101,11 @@ module Dentaku
 
       # NOTE: Convert to DateTime as Array(Time) returns the parts of the time for some reason
       def datetime
-        new(:datetime, DATE_TIME_REGEXP, lambda { |raw| Time.parse(raw).to_datetime })
+        new(:datetime, DATE_TIME_REGEXP, lambda do |raw|
+          Time.parse(raw).to_datetime
+        rescue ::ArgumentError
+          raise TokenizerError.for(:parse_error, at: raw)
+        end)
       end
 
       def numeric

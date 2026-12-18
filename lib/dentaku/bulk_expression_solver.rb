@@ -84,30 +84,47 @@ module Dentaku
     end
 
     def load_results(&block)
-      facts, _formulas = expressions.transform_keys { |k| normalized_name(k) }
-                                    .transform_values { |v| calculator.ast(v) }
-                                    .partition { |_, v| calculator.dependencies(v, nil).empty? }
+      evaluated_facts = {}
+      @parsed_expressions = {}
+      @parse_errors = {}
 
-      evaluated_facts = facts.to_h.each_with_object({}) do |(var_name, ast), h|
-        with_rescues(var_name, h, block) do
-          h[var_name] = fact_value(ast)
+      expressions.each do |var_name, expr|
+        norm = normalized_name(var_name)
+        ast = nil
+        with_rescues(var_name, @parse_errors, block) do
+          ast = calculator.ast(expr)
+          @parsed_expressions[var_name] = ast
+        end
+        next if @parse_errors.key?(var_name)
+
+        if calculator.dependencies(ast, nil).empty?
+          with_rescues(norm, evaluated_facts, block) do
+            evaluated_facts[norm] = fact_value(ast)
+          end
         end
       end
 
       context = calculator.memory.merge(evaluated_facts)
 
       variables_in_resolve_order.each_with_object({}) do |var_name, results|
+        if @parse_errors.key?(var_name)
+          results[var_name] = @parse_errors[var_name]
+          next
+        end
         next if expressions[var_name].nil?
 
         with_rescues(var_name, results, block) do
-          results[var_name] = evaluated_facts[normalized_name(var_name)] || evaluator.evaluate(
-            expressions[var_name],
-            context.merge(results),
-            &expression_with_exception_handler(var_name, &block)
-          ).tap { |res|
-            res.assigned_to = var_name if res.respond_to?(:assigned_to=)
-            res
-          }
+          norm = normalized_name(var_name)
+          results[var_name] = evaluated_facts.fetch(norm) do
+            evaluator.evaluate(
+              @parsed_expressions.fetch(var_name, expressions[var_name]),
+              context.merge(results),
+              &expression_with_exception_handler(var_name, &block)
+            ).tap { |res|
+              res.assigned_to = var_name if res.respond_to?(:assigned_to=)
+              res
+            }
+          end
         end
       end
 
@@ -127,7 +144,7 @@ module Dentaku
 
     def with_rescues(var_name, results, block)
       yield
-    rescue Dentaku::UnboundVariableError, Dentaku::ZeroDivisionError, Dentaku::ArgumentError => ex
+    rescue Dentaku::Error => ex
       ex.assigned_to = var_name
       results[var_name] = block.call(ex)
     ensure
@@ -149,7 +166,10 @@ module Dentaku
 
     def expression_deps
       expressions.map do |var, expr|
-        [var, calculator.dependencies(expr)]
+        next [var, []] if @parse_errors&.key?(var)
+
+        target = @parsed_expressions ? @parsed_expressions.fetch(var, expr) : expr
+        [var, calculator.dependencies(target)]
       end
     end
 
@@ -171,9 +191,12 @@ module Dentaku
       keys = expressions.keys.map { |k| normalized_name(k) }
 
       hidden = expressions.to_h do |var, expr|
+        next [var, []] if @parse_errors&.key?(var)
+
         own = normalized_name(var)
         visible = graph.fetch(var, []).map { |d| normalized_name(d) }
-        all = Array(calculator.dependencies(expr, nil)).map { |d| normalized_name(d) }
+        target = @parsed_expressions ? @parsed_expressions.fetch(var, expr) : expr
+        all = Array(calculator.dependencies(target, nil)).map { |d| normalized_name(d) }
         [var, (all & keys) - visible - [own]]
       end
       return graph if hidden.values.all?(&:empty?)

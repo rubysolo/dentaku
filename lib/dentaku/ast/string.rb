@@ -4,6 +4,8 @@ module Dentaku
   module AST
     class String < Literal
       def quoted
+        return "'#{ @value }'" if @value.include?('"') && !@value.include?("'")
+
         %Q{"#{ escaped }"}
       end
 
