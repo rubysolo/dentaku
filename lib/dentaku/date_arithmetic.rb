@@ -6,6 +6,8 @@ module Dentaku
       else
         @base = Time.parse(date).to_datetime
       end
+    rescue ::ArgumentError => e
+      raise Dentaku::ArgumentError.for(:invalid_value, actual: date, expected: 'date or time'), e.message
     end
 
     def add(duration)
@@ -23,6 +25,12 @@ module Dentaku
         raise Dentaku::ArgumentError.for(:incompatible_type, actual: duration, expected: Numeric),
           "'#{duration || duration.class}' is not coercible for date arithmetic"
       end
+    rescue Dentaku::Error
+      raise
+    rescue ::TypeError => e
+      raise Dentaku::ArgumentError.for(:incompatible_type, actual: duration, expected: @base.class), e.message
+    rescue ::ArgumentError => e
+      raise Dentaku::ArgumentError.for(:invalid_value, actual: duration, expected: 'date or time'), e.message
     end
 
     def sub(duration)
@@ -42,6 +50,12 @@ module Dentaku
         raise Dentaku::ArgumentError.for(:incompatible_type, actual: duration, expected: Numeric),
           "'#{duration || duration.class}' is not coercible for date arithmetic"
       end
+    rescue Dentaku::Error
+      raise
+    rescue ::TypeError => e
+      raise Dentaku::ArgumentError.for(:incompatible_type, actual: duration, expected: @base.class), e.message
+    rescue ::ArgumentError => e
+      raise Dentaku::ArgumentError.for(:invalid_value, actual: duration, expected: 'date or time'), e.message
     end
 
     private

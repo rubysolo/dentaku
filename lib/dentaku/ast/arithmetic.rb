@@ -48,6 +48,10 @@ module Dentaku
         rescue Dentaku::Error
           # already one of ours (e.g. from arithmetic on a custom class)
           raise
+        rescue ::ZeroDivisionError => e
+          raise Dentaku::ZeroDivisionError, e.message
+        rescue ::Math::DomainError => e
+          raise Dentaku::MathDomainError.new(display_operator, [l, r]), e.message
         rescue ::ArgumentError, ::RangeError, ::FloatDomainError => e
           # the operation itself rejected an otherwise well-typed operand,
           # e.g. BigDecimal#** with an oversized exponent. Without this, a raw
@@ -233,7 +237,16 @@ module Dentaku
       end
 
       def self.resolve_class(next_token)
-        next_token.nil? || next_token.operator? || next_token.close? ? Percentage : self
+        return Percentage if next_token.nil? || next_token.close?
+        return Percentage if next_token.operator? && next_token.value != :negate
+        return Percentage if next_token.is?(:comparator)
+        return Percentage if next_token.is?(:combinator) && next_token.value != :not
+        return Percentage if next_token.is?(:grouping) && next_token.value == :comma
+        return Percentage if next_token.is?(:array) && next_token.value == :array_end
+        return Percentage if next_token.is?(:access) && next_token.value == :rbracket
+        return Percentage if next_token.is?(:case) && next_token.value != :open
+
+        self
       end
 
       def operator

@@ -4,6 +4,8 @@ source "https://rubygems.org"
 gemspec
 
 group :development, :test do
+  # pbt requires Ruby >= 3.3; property specs skip themselves on 3.2.
+  gem 'pbt', '~> 1.1' if Gem.ruby_version >= Gem::Version.new('3.3')
   gem 'pry'
   gem 'pry-byebug'
   gem 'pry-stack_explorer'

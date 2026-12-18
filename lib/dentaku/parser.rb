@@ -44,6 +44,7 @@ module Dentaku
     def consume(count = 2)
       operation = operations.pop
       fail! :invalid_statement if operation.nil?
+      fail! :unbalanced_parenthesis if operation == AST::Grouping
 
       output_size = output.length
       args_size = operation.arity || count
@@ -165,16 +166,19 @@ module Dentaku
     end
 
     def handle_case(token)
-      # We always operate on the innermost (most recent) CASE on the stack.
-      case_index = operations.rindex(AST::Case) || -1
-      token_index = case_index + 1
-
-      case token.value
-      when :open
+      if token.value == :open
         # Start a new CASE context.
         operations.push AST::Case
         arities.push(0)
+        return
+      end
 
+      # We always operate on the innermost (most recent) CASE on the stack.
+      case_index = operations.rindex(AST::Case)
+      fail! :unprocessed_token, token_name: token.value if case_index.nil?
+      token_index = case_index + 1
+
+      case token.value
       when :close
         # Finalize any trailing THEN/ELSE expression still on the stack.
         if operations[token_index] == AST::CaseThen

@@ -1,0 +1,256 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Lightweight, zero-dependency benchmark harness for Dentaku.
+# Reports median microseconds/op and exact allocations/op across key workloads.
+#
+# Usage:
+#   bundle exec ruby script/benchmark
+#   bundle exec ruby script/benchmark --save baseline.json
+#   bundle exec ruby script/benchmark --compare baseline.json
+#   bundle exec ruby script/benchmark --refs v3.5.8 v4.0.0 v4.1.0 v4.2.0 v4.2.2 HEAD
+
+require 'json'
+require 'optparse'
+require 'tmpdir'
+require 'fileutils'
+require 'open3'
+
+options = {
+  save: nil,
+  compare: nil,
+  refs: nil,
+  json: false,
+  rounds: 5,
+  scale: 1.0
+}
+
+OptionParser.new do |opts|
+  opts.on('--save PATH', 'Write results JSON to PATH') { |v| options[:save] = v }
+  opts.on('--compare PATH', 'Compare current run against saved JSON') { |v| options[:compare] = v }
+  opts.on('--refs a,b,c', Array, 'Compare git refs via temporary worktrees') { |v| options[:refs] = v }
+  opts.on('--json', 'Print JSON to stdout') { options[:json] = true }
+  opts.on('--rounds N', Integer, 'Measured rounds per benchmark (default 5)') { |v| options[:rounds] = v }
+  opts.on('--scale F', Float, 'Iteration multiplier (default 1.0)') { |v| options[:scale] = v }
+end.parse!
+
+# Also accept space-separated refs after `--refs` (e.g. `--refs v4.0.0 HEAD`)
+if options[:refs] && !ARGV.empty?
+  options[:refs].concat(ARGV)
+end
+
+def run_ref(ref, rounds:, scale:)
+  script = File.expand_path(__FILE__)
+  if ref == 'HEAD' || ref == 'WORKTREE'
+    env = {}
+    cmd = [RbConfig.ruby, '-Ilib', script, '--json', '--rounds', rounds.to_s, '--scale', scale.to_s]
+    out, err, status = Open3.capture3(env, *cmd)
+    raise "Benchmark failed for #{ref}:\n#{err}" unless status.success?
+    return JSON.parse(out)
+  end
+
+  Dir.mktmpdir('dentaku-bench-') do |dir|
+    wt = File.join(dir, 'wt')
+    _, err, status = Open3.capture3(
+      { 'GIT_CONFIG_GLOBAL' => '/dev/null' },
+      'git', 'worktree', 'add', '--detach', '--quiet', wt, ref
+    )
+    raise "git worktree add #{ref} failed:\n#{err}" unless status.success?
+
+    begin
+      cmd = [RbConfig.ruby, "-I#{File.join(wt, 'lib')}", script, '--json', '--rounds', rounds.to_s, '--scale', scale.to_s]
+      out, err, status = Open3.capture3(*cmd)
+      raise "Benchmark failed for #{ref}:\n#{err}" unless status.success?
+      JSON.parse(out)
+    ensure
+      Open3.capture3({ 'GIT_CONFIG_GLOBAL' => '/dev/null' }, 'git', 'worktree', 'remove', '--force', wt)
+    end
+  end
+end
+
+if options[:refs]
+  # Check bundler env works for `bigdecimal` / `concurrent-ruby` / `tsort`
+  results = {}
+  options[:refs].each do |ref|
+    $stderr.puts "Running #{ref}..."
+    results[ref] = run_ref(ref, rounds: options[:rounds], scale: options[:scale])
+  end
+
+  names = results.values.first['benchmarks'].keys
+  refs = options[:refs]
+  header = ['benchmark'.ljust(30)] + refs.map { |r| "#{r} (us / alloc)".rjust(20) }
+  puts "Ruby #{RUBY_VERSION} (median of #{options[:rounds]} rounds)"
+  puts header.join(' | ')
+  puts '-' * header.join(' | ').length
+  names.each do |name|
+    row = [name.ljust(30)]
+    refs.each do |ref|
+      b = results[ref]['benchmarks'][name]
+      cell = b ? format('%.1f / %d', b['us_per_op'], b['allocs_per_op']) : 'n/a'
+      row << cell.rjust(20)
+    end
+    puts row.join(' | ')
+  end
+  exit 0
+end
+
+require 'dentaku'
+
+def measure(iters, rounds:)
+  # Warmup
+  warmup = [iters / 5, 10].max
+  warmup.times { yield }
+
+  # Exact allocations (with GC disabled during a single sample to avoid noise)
+  GC.start
+  GC.disable
+  before_alloc = GC.stat(:total_allocated_objects)
+  iters.times { yield }
+  after_alloc = GC.stat(:total_allocated_objects)
+  GC.enable
+  allocs_per_op = ((after_alloc - before_alloc).to_f / iters).round
+
+  # Median wall-clock microseconds per op
+  samples = Array.new(rounds) do
+    t0 = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    iters.times { yield }
+    t1 = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    (t1 - t0) * 1_000_000.0 / iters
+  end
+  samples.sort!
+  median_us = samples[rounds / 2]
+
+  { 'us_per_op' => median_us.round(2), 'allocs_per_op' => allocs_per_op }
+end
+
+def reset_caching!
+  Dentaku.instance_variable_set(:@enable_ast_caching, false)
+  Dentaku.instance_variable_set(:@enable_dependency_order_caching, false)
+  Dentaku.instance_variable_set(:@enable_identifier_caching, false)
+end
+
+scale = options[:scale]
+rounds = options[:rounds]
+benchmarks = {}
+
+def bench(hash, name, base_iters, scale:, rounds:, keep_caching: false, &block)
+  reset_caching! unless keep_caching
+  iters = [10, (base_iters * scale).to_i].max
+  hash[name] = measure(iters, rounds: rounds, &block)
+rescue StandardError => e
+  $stderr.puts "Skipping #{name} on #{Dentaku::VERSION}: #{e.class}: #{e.message}"
+  hash[name] = nil
+end
+
+# 1. Uncached evaluate! (simple arithmetic + variables)
+calc_simple = Dentaku::Calculator.new
+simple_data = { a: 12, b: 34, c: 5, d: 2 }
+bench(benchmarks, 'uncached_simple', 3000, scale: scale, rounds: rounds) do
+  calc_simple.evaluate!('(a + b) * c - d / 2', simple_data)
+end
+
+# 2. Uncached evaluate! (tokenizer-heavy: strings, comparisons, unary minus, %, CASE)
+calc_tok = Dentaku::Calculator.new
+tok_data = { country: 'US', tier: 2, price: 100, discount: 10 }
+tok_expr = "CASE tier WHEN 1 THEN (0 - price) WHEN 2 THEN IF(country = 'US', price * 10% + discount, price) ELSE price END"
+bench(benchmarks, 'uncached_tokenizer_heavy', 1500, scale: scale, rounds: rounds) do
+  calc_tok.evaluate!(tok_expr, tok_data)
+end
+
+# 3. Cached AST evaluate! (warm)
+Dentaku.enable_ast_cache!
+calc_cached = Dentaku::Calculator.new
+calc_cached.evaluate!('(a + b) * c - d / 2', simple_data)
+bench(benchmarks, 'cached_ast_warm', 10_000, scale: scale, rounds: rounds, keep_caching: true) do
+  calc_cached.evaluate!('(a + b) * c - d / 2', simple_data)
+end
+
+# 4. Large-memory evaluate! (5,000 stored vars)
+calc_big = Dentaku::Calculator.new
+5000.times { |i| calc_big.store("var_#{i}", i) }
+bench(benchmarks, 'large_memory_5k', 3000, scale: scale, rounds: rounds) do
+  calc_big.evaluate!('var_42 + var_4999 + x', x: 7)
+end
+
+# 5. 16-term AND chain with pure guards (probe cache)
+calc_and = Dentaku::Calculator.new
+calc_and.add_function(:is_pos, :logical, ->(n) { n > 0 })
+and_expr = (1..16).map { |i| "is_pos(#{i})" }.join(' and ')
+bench(benchmarks, 'and_chain_16_pure', 1000, scale: scale, rounds: rounds) do
+  calc_and.evaluate!(and_expr)
+end
+
+# 6. map() with large memory (unshadowed loop var)
+xs = (1..20).to_a
+calc_map = Dentaku::Calculator.new
+1000.times { |i| calc_map.store("k_#{i}", i) }
+bench(benchmarks, 'map_20_unshadowed', 1000, scale: scale, rounds: rounds) do
+  calc_map.evaluate!('map(xs, item, if(item > 10, k_1, k_2))', xs: xs)
+end
+
+# 7. map() with large memory (shadowed outer loop var)
+calc_map_shadow = Dentaku::Calculator.new
+1000.times { |i| calc_map_shadow.store("k_#{i}", i) }
+calc_map_shadow.store('item', 15)
+bench(benchmarks, 'map_20_shadowed', 1000, scale: scale, rounds: rounds) do
+  calc_map_shadow.evaluate!('map(xs, item, if(item > 10, k_1, k_2))', xs: xs)
+end
+
+# 8. solve! on a 20-variable DAG (cold dep cache)
+dag = { v0: '1', v1: '2' }
+(2...20).each { |i| dag["v#{i}".to_sym] = "v#{i - 1} + v#{i - 2}" }
+shuffled_dag = dag.to_a.shuffle(random: Random.new(1)).to_h
+calc_solve = Dentaku::Calculator.new
+bench(benchmarks, 'solve_dag_20_cold', 300, scale: scale, rounds: rounds) do
+  calc_solve.solve!(shuffled_dag)
+end
+
+# 9. PrintVisitor round-trip
+if defined?(Dentaku::PrintVisitor)
+  calc_pv = Dentaku::Calculator.new
+  pv_ast = calc_pv.ast("IF(a > 0 and b <= 10, (a + b) * 3 - c / 2, CASE c WHEN 1 THEN -1 ELSE 0 END)")
+  bench(benchmarks, 'print_visitor', 10_000, scale: scale, rounds: rounds) do
+    Dentaku::PrintVisitor.new(pv_ast).to_s
+  end
+end
+
+payload = {
+  'dentaku_version' => Dentaku::VERSION,
+  'ruby_version' => RUBY_VERSION,
+  'rounds' => rounds,
+  'scale' => scale,
+  'benchmarks' => benchmarks
+}
+
+if options[:save]
+  File.write(options[:save], JSON.pretty_generate(payload))
+end
+
+if options[:json]
+  puts JSON.generate(payload)
+  exit 0
+end
+
+puts "Dentaku #{Dentaku::VERSION} / Ruby #{RUBY_VERSION} (median of #{rounds} rounds)"
+if options[:compare]
+  base = JSON.parse(File.read(options[:compare]))
+  puts "Comparing against #{base['dentaku_version']} / Ruby #{base['ruby_version']} (#{options[:compare]})"
+  puts format('%-28s | %10s | %10s | %8s | %8s | %8s | %8s',
+              'benchmark', 'base us', 'now us', 'delta', 'base al', 'now al', 'delta')
+  puts '-' * 96
+  benchmarks.each do |name, now|
+    prev = base['benchmarks'][name]
+    next unless now && prev
+    us_pct = prev['us_per_op'] > 0 ? ((now['us_per_op'] - prev['us_per_op']) / prev['us_per_op'] * 100.0) : 0.0
+    al_diff = now['allocs_per_op'] - prev['allocs_per_op']
+    puts format('%-28s | %10.2f | %10.2f | %+7.1f%% | %8d | %8d | %+8d',
+                name, prev['us_per_op'], now['us_per_op'], us_pct, prev['allocs_per_op'], now['allocs_per_op'], al_diff)
+  end
+else
+  puts format('%-28s | %10s | %10s', 'benchmark', 'us/op', 'allocs/op')
+  puts '-' * 54
+  benchmarks.each do |name, now|
+    next unless now
+    puts format('%-28s | %10.2f | %10d', name, now['us_per_op'], now['allocs_per_op'])
+  end
+end

@@ -21,6 +21,8 @@ module Dentaku
       result = decimal.public_send(direction, precision)
       result = result.to_f if numeric.is_a?(Float)
       precision <= 0 ? result.to_i : result
+    rescue ::FloatDomainError => e
+      raise Dentaku::ArgumentError.for(:invalid_value, actual: numeric, expected: 'finite number'), e.message
     end
 
     # |numeric| < 10**-precision, so the result is 0 or ±10**-precision

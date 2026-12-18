@@ -1,6 +1,9 @@
 # frozen_string_literal: false
 module Dentaku
   class PrintVisitor
+    BARE_IDENTIFIER = /\A[[:alpha:]_][[:word:].]*\b\z/.freeze
+    RESERVED_KEYWORD = /\A(?:true|false|null|and|or|xor|not|case|when|then|else|end)\z/i.freeze
+
     def initialize(node)
       @output = ''
       node.accept(self)
@@ -112,7 +115,12 @@ module Dentaku
     end
 
     def visit_identifier(node)
-      @output << node.identifier
+      id = node.identifier
+      if bare_identifier?(id)
+        @output << id
+      else
+        @output << "`" << id << "`"
+      end
     end
 
     def visit_nil(node)
@@ -144,6 +152,13 @@ module Dentaku
     # `[...]` and `.name` can follow these without grouping
     def chainable?(node)
       node.is_a?(Dentaku::AST::Access) || node.is_a?(Dentaku::AST::Function)
+    end
+
+    def bare_identifier?(id)
+      return false unless id.match?(BARE_IDENTIFIER)
+      return true if id.length > 5
+
+      !id.match?(RESERVED_KEYWORD)
     end
   end
 end

@@ -26,9 +26,12 @@ module Dentaku
         expression      = @args[3]
 
         collection_deps = collection.dependencies(context)
-        expression_deps = expression.dependencies(context).reject do |i|
-          i == memo_identifier || i.start_with?("#{memo_identifier}.") ||
-          i == item_identifier || i.start_with?("#{item_identifier}.")
+        refs = (context.empty? || static_mode?(context)) ? [] : loop_variable_refs(memo_identifier, item_identifier, expression)
+        expression_deps = with_unshadowed_context(context, refs) do |body_context|
+          expression.dependencies(body_context).reject do |i|
+            i == memo_identifier || i.start_with?("#{memo_identifier}.") ||
+            i == item_identifier || i.start_with?("#{item_identifier}.")
+          end
         end
         inital_value_deps = @args[4] ? @args[4].dependencies(context) : []
 
@@ -54,6 +57,17 @@ module Dentaku
 
       def validate_identifier(arg, position, message = "#{name}() requires #{position} argument to be an identifier")
         raise ParseError.for(:node_invalid), message unless arg.is_a?(Identifier)
+      end
+
+      private
+
+      def loop_variable_refs(memo_identifier, item_identifier, expression)
+        return @loop_variable_refs if defined?(@loop_variable_refs)
+
+        @loop_variable_refs = expression.dependencies(Node::STATIC_CONTEXT).select do |i|
+          i == memo_identifier || i.start_with?("#{memo_identifier}.") ||
+          i == item_identifier || i.start_with?("#{item_identifier}.")
+        end.uniq.freeze
       end
     end
   end

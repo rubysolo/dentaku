@@ -87,6 +87,33 @@ module Dentaku
       def compute_pure?
         true
       end
+
+      # Yield with every key in `names` hidden from `context`. Checks only the
+      # bounded list of loop-variable references (O(|names|), never O(|context|)),
+      # and temporarily deletes/restores mutable hashes in place to stay O(1)
+      # even when shadowed in a large memory hash.
+      def with_unshadowed_context(context, names)
+        return yield(context) if context.empty? || names.empty? || static_mode?(context)
+
+        shadowed = nil
+        names.each do |name|
+          next unless context.key?(name)
+
+          (shadowed ||= []) << name
+        end
+        return yield(context) unless shadowed
+
+        if context.frozen?
+          return yield(context.reject { |k, _| shadowed.include?(k) })
+        end
+
+        saved = shadowed.map { |name| [name, context.delete(name)] }
+        begin
+          yield(context)
+        ensure
+          saved.each { |name, val| context[name] = val }
+        end
+      end
     end
   end
 end

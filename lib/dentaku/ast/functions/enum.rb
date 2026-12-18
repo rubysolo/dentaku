@@ -23,8 +23,11 @@ module Dentaku
         expression      = @args[2]
 
         collection_deps = collection.dependencies(context)
-        expression_deps = (expression&.dependencies(context) || []).reject do |i|
-          i == item_identifier || i.start_with?("#{item_identifier}.")
+        refs = (context.empty? || static_mode?(context)) ? [] : loop_variable_refs(item_identifier, expression)
+        expression_deps = with_unshadowed_context(context, refs) do |body_context|
+          (expression&.dependencies(body_context) || []).reject do |i|
+            i == item_identifier || i.start_with?("#{item_identifier}.")
+          end
         end
 
         collection_deps + expression_deps
@@ -35,6 +38,18 @@ module Dentaku
       end
 
       private
+
+      def loop_variable_refs(item_identifier, expression)
+        return @loop_variable_refs if defined?(@loop_variable_refs)
+
+        @loop_variable_refs = if expression
+          expression.dependencies(Node::STATIC_CONTEXT).select do |i|
+            i == item_identifier || i.start_with?("#{item_identifier}.")
+          end.uniq.freeze
+        else
+          [].freeze
+        end
+      end
 
       def mapped_value(expression, context, item_context)
         expression.value(
