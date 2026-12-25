@@ -185,13 +185,14 @@ module Dentaku
         new(:comparator, '<=|>=|!=|<>|<|>|==|=', lambda { |raw| names[raw] || alternate[raw] })
       end
 
-      # binary, so only after an operand: elsewhere `xor (a, b)` is a call
+      # binary, so only after an operand: elsewhere `xor (a, b)` is a call.
+      # After `%` it makes that a percentage: `a > 5% AND b`
       def combinator
         names = { and: '&&', or: '||' }.invert
         new(:combinator, '(and|or|xor|&&|\|\|)\s', lambda { |raw|
           norm = raw.strip.downcase
           names.fetch(norm) { norm.to_sym }
-        }, lambda { |last_token| !operand_expected?(last_token) })
+        }, lambda { |last_token| !operand_expected?(last_token) || last_token&.value == :mod })
       end
 
       # `not` followed by `(`, with or without whitespace, stays the NOT
