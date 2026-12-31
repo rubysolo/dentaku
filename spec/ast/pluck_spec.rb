@@ -34,11 +34,26 @@ describe Dentaku::AST::Pluck do
     expect(result).to eq([])
   end
 
-  it 'raises argument error if a string is passed as identifier' do
-    expect do Dentaku.evaluate!('PLUCK(users, "age")', users: [
-      {name: "Bob",  age: 44},
-      {name: "Jane", age: 27}
-    ]) end.to raise_error(Dentaku::ParseError, 'PLUCK() requires second argument to be an identifier')
+  it 'accepts quoted keys without changing their case' do
+    users = [{ "Full Name" => "Sam" }, { "full name" => "Pat" }]
+    expect(calculator.evaluate!('PLUCK(users, "Full Name", "unknown")', users: users)).to eq(["Sam", "unknown"])
+    expect(calculator.evaluate!('PLUCK(users, "age")', users: [{age: 27}])).to eq([27])
+  end
+
+  it 'accepts a numeric key' do
+    expect(calculator.evaluate!('PLUCK(items, 1)', items: [{1 => 2}, {"1" => 3}])).to eq([2, 3])
+  end
+
+  it 'keeps treating an unquoted identifier as a key even when it is bound' do
+    expect(calculator.evaluate!('PLUCK(users, age)', users: [{age: 27}], age: "other")).to eq([27])
+  end
+
+  it 'tracks the collection and default as dependencies, but not a literal key' do
+    expect(calculator.dependencies('PLUCK(users, "age", fallback)')).to match_array(%w[users fallback])
+  end
+
+  it 'rejects an expression in place of a key' do
+    expect { calculator.evaluate!('PLUCK(users, 1 + 1)', users: []) }.to raise_error(Dentaku::ParseError)
   end
 
   it 'raises argument error if a non array of hashes is passed as collection' do
