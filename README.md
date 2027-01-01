@@ -368,7 +368,7 @@ precedence and group left to right: `a OR b AND c` means `(a OR b) AND c`.
 | `ANY`    | True if the expression is true for any element                                        | `ANY({1, 2, 3}, x, x > 2)` => `true`                                                                                                      |
 | `FILTER` | Get elements for which the expression is true                                         | `FILTER({1, 2, 3, 4}, x, x % 2 = 0)` => `[2, 4]`                                                                                          |
 | `MAP`    | Apply the expression to every element                                                 | `MAP({1, 2, 3}, x, x ^ 3)` => `[1, 8, 27]`                                                                                                |
-| `PLUCK`  | Collect one key from an array of hashes with optional default                         | `PLUCK(hashes, a)` => `[30, 40]`<br>`PLUCK(hashes, b, -1)` => `[42, -1]`<br>`hashes` is `[{a: 30, b: 42}, {a: 40}]`                       |
+| `PLUCK`  | Collect a bare key name, quoted string, or numeric key with an optional default       | `PLUCK(hashes, a)` => `[30, 40]`<br>`PLUCK(hashes, "b", -1)` => `[42, -1]`<br>`hashes` is `[{a: 30, b: 42}, {a: 40}]`                       |
 | `REDUCE` | Fold elements into an accumulator with optional initial value                         | `REDUCE({1, 2, 3, 4}, acc, x, acc + x, 0)` => `10`                                                                                        |
 
 #### Member access
