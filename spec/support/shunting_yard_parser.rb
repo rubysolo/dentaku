@@ -1,5 +1,5 @@
 # The shunting-yard parser Dentaku used through 4.x, kept as the reference for
-# spec/property/parser_equivalence_spec.rb. Remove it once 5.0 changes the grammar.
+# the equivalence tests in spec/property/properties_spec.rb. Remove it once 5.0 changes the grammar.
 require "dentaku"
 
 module Dentaku

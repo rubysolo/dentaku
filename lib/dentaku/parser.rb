@@ -116,18 +116,18 @@ module Dentaku
       when :function
         function_call(token)
       when :grouping
-        unexpected!(token) unless token.open?
+        fail! :invalid_statement, token: token unless token.open?
         node = expression
         expect(:grouping, :close, :unbalanced_parenthesis)
         node
       when :array
-        unexpected!(token) unless token.value == :array_start
+        fail! :invalid_statement, token: token unless token.value == :array_start
         build(AST::Array, *list(:array, :array_end, :unbalanced_bracket))
       when :case
         fail! :unprocessed_token, token_name: token.value unless token.value == :open
         case_expression
       when :access
-        unexpected!(token)
+        fail! :invalid_statement, token: token
       else
         fail! :not_implemented_token_category, token_category: token.category
       end
@@ -189,9 +189,10 @@ module Dentaku
       raise ParseError.for(:node_invalid, operation: node_class, operand: e.operand, expected: e.expected, actual: e.actual), e.message
     end
 
+    # a class added with register_class may leave its parameter counts nil
     def check_arity!(func, actual)
-      min = func.arity || func.min_param_count
-      max = func.arity || func.max_param_count
+      min = func.arity || func.min_param_count || actual
+      max = func.arity || func.max_param_count || actual
       return if actual.between?(min, max)
 
       fail! actual < min ? :too_few_operands : :too_many_operands,

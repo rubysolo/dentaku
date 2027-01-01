@@ -1,13 +1,20 @@
 # Change Log
 
 ## [UNRELEASED]
-- **breaking (5.0):** the parser is now a Pratt parser. Every formula both
-  parsers accept produces the same AST; the differences are:
+- **breaking (5.0):** the parser is now a Pratt parser. Precedence and
+  associativity are unchanged, so well-formed formulas parse as before. The
+  differences are:
   - operators must sit between their operands: `1 2 +` was evaluated as `3` and
     `{1 2` as an array, and both now raise `Dentaku::ParseError`
+  - other malformed formulas that were sometimes accepted also raise: unclosed
+    `[` and `{` (`a[1`, `{1, 2`), a trailing comma (`ABS(2,)`), a missing comma
+    between arguments, a parenthesized argument list (`MAX((1, 2))`) and a
+    repeated `CASE` keyword (`WHEN WHEN`)
   - `CASE` accepts `AND`, `OR`, `XOR`, `|`, `&`, `<<` and `>>` in a `WHEN`
     clause: `CASE x WHEN a OR b THEN 2 END`
-  - an empty array can follow another operand: `a = {}`, `MAX(1, {})`
+  - an empty array can follow another operand: `a = {}`, `MAX(1, {})`. It used
+    to absorb the operands before it, which was usually an error but could
+    misparse: `ABS(1, {})` was read as `ABS({1})`
   - some malformed formulas raise `ParseError` with a different `reason` or
     message; the wrong number of arguments is now reported against the function
     that has it

@@ -149,6 +149,18 @@ describe Dentaku::Parser do
     expect(parse('COUNT(1, {})').value).to eq(2)
   end
 
+  it 'accepts any number of arguments for a function class without parameter counts' do
+    function = Class.new(Dentaku::AST::Function) do
+      def self.min_param_count; end
+
+      def self.max_param_count; end
+    end
+    registry = Dentaku::AST::FunctionRegistry.new
+    registry.register_class(:uncounted, function)
+
+    expect(parse('UNCOUNTED(1, 2)', function_registry: registry).args.length).to eq(2)
+  end
+
   context 'invalid expression' do
     it 'rejects operators that are not between their operands' do
       ['1 2 +', '+ 1 2', 'a b =', '{1 2', '{1 2}', '2 2 ['].each do |expression|
@@ -159,6 +171,22 @@ describe Dentaku::Parser do
     it 'rejects operands with no comma or operator between them' do
       expect { parse('MAX(1 2)') }.to raise_error(Dentaku::ParseError, 'Invalid statement')
       expect { parse('IF(true 1, 2)') }.to raise_error(Dentaku::ParseError, 'Invalid statement')
+    end
+
+    it 'rejects trailing commas and empty groups without calling them unbalanced' do
+      ['ABS(2,)', 'MAX(1,)', '{1, }', '()', '1 + ()'].each do |expression|
+        expect { parse(expression) }.to raise_error(Dentaku::ParseError, 'Invalid statement'), expression
+      end
+    end
+
+    it 'rejects unclosed brackets and repeated CASE keywords' do
+      ['a[1', '(a[1)', '{1, 2'].each do |expression|
+        expect { parse(expression) }.to raise_error(Dentaku::ParseError, 'Unbalanced bracket'), expression
+      end
+
+      ['CASE x WHEN WHEN 1 THEN 2 END', 'CASE x WHEN 1 THEN THEN 2 END'].each do |expression|
+        expect { parse(expression) }.to raise_error(Dentaku::ParseError), expression
+      end
     end
 
     it 'reports an arity error against the function that has it' do
