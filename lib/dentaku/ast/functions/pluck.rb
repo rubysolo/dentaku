@@ -33,12 +33,20 @@ module Dentaku
         end
 
         key        = @args[1]
-        pluck_path = key.is_a?(Identifier) ? key.identifier : key.value(context).to_s
+        pluck_path = key.is_a?(Identifier) ? key.identifier : key_name(key.value(context))
         default    = @args[2]
 
         collection.map { |h|
-          h.transform_keys(&:to_s).fetch(pluck_path, default&.value(context))
+          h.transform_keys { |k| key_name(k) }.fetch(pluck_path, default&.value(context))
         }
+      end
+
+      private
+
+      # BigDecimal#to_s uses scientific notation ("0.15e1"), which would never
+      # match a Float or String key.
+      def key_name(key)
+        key.is_a?(BigDecimal) ? key.to_s('F') : key.to_s
       end
     end
   end

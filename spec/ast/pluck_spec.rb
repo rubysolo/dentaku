@@ -44,6 +44,11 @@ describe Dentaku::AST::Pluck do
     expect(calculator.evaluate!('PLUCK(items, 1)', items: [{1 => 2}, {"1" => 3}])).to eq([2, 3])
   end
 
+  it 'accepts a decimal key' do
+    items = [{1.5 => 2}, {"1.5" => 3}, {BigDecimal("1.5") => 4}, {2.5 => 5}]
+    expect(calculator.evaluate!('PLUCK(items, 1.5, 0)', items: items)).to eq([2, 3, 4, 0])
+  end
+
   it 'keeps treating an unquoted identifier as a key even when it is bound' do
     expect(calculator.evaluate!('PLUCK(users, age)', users: [{age: 27}], age: "other")).to eq([27])
   end
