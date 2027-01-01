@@ -61,6 +61,43 @@ describe Dentaku::AST::Pluck do
     expect { calculator.evaluate!('PLUCK(users, 1 + 1)', users: []) }.to raise_error(Dentaku::ParseError)
   end
 
+  describe 'bare key deprecation' do
+    before do
+      Dentaku.silence_deprecations = false
+      Dentaku.instance_variable_get(:@issued_deprecations).clear
+    end
+
+    it 'warns with a replacement that reads the same key' do
+      expect { calculator.ast('PLUCK(users, Age)') }.to output(
+        /PLUCK\(\.\.\., age\) .* variable `age` in 5\.0\. Use PLUCK\(\.\.\., "age"\)/
+      ).to_stderr
+    end
+
+    it 'preserves case in the replacement when case sensitive' do
+      calculator = Dentaku::Calculator.new(case_sensitive: true)
+      expect { calculator.ast('PLUCK(users, Age)') }.to output(/Use PLUCK\(\.\.\., "Age"\)/).to_stderr
+    end
+
+    it 'warns once per key' do
+      expect {
+        3.times { calculator.evaluate!('PLUCK(users, age)', users: []) }
+        calculator.evaluate!('PLUCK(users, name)', users: [])
+      }.to output(/\A.*"age".*\n.*"name".*\n\z/).to_stderr
+    end
+
+    it 'does not warn for quoted or numeric keys' do
+      expect {
+        calculator.ast('PLUCK(users, "age")')
+        calculator.ast('PLUCK(users, 1, fallback)')
+      }.not_to output.to_stderr
+    end
+
+    it 'can be silenced' do
+      Dentaku.silence_deprecations = true
+      expect { calculator.ast('PLUCK(users, age)') }.not_to output.to_stderr
+    end
+  end
+
   it 'raises argument error if a non array of hashes is passed as collection' do
     expect { calculator.evaluate!('PLUCK({1, 2, 3}, age)') }.to raise_error(
       Dentaku::ArgumentError, 'PLUCK() requires first argument to be an array of hashes'

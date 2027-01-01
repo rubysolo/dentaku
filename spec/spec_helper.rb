@@ -28,6 +28,7 @@ RSpec.configure do |c|
     Dentaku.instance_variable_set(:@enable_ast_caching, false)
     Dentaku.instance_variable_set(:@enable_dependency_order_caching, false)
     Dentaku.instance_variable_set(:@enable_identifier_caching, false)
+    Dentaku.silence_deprecations = true
   }
 end
 
