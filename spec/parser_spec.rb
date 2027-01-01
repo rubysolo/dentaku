@@ -100,6 +100,22 @@ describe Dentaku::Parser do
     expect(node.value("a" => 10, "b" => 1)).to eq(10)
   end
 
+  it 'parses every binary operator in a WHEN clause' do
+    %w[+ - * / % ^ | & << >> < > <= >= = != AND OR XOR && ||].each do |operator|
+      clause = "a #{operator} b"
+      node = parse("CASE x WHEN #{clause} THEN 2 WHEN 1 THEN 3 END")
+
+      expect(node.conditions.length).to eq(2), clause
+      expect(node.conditions.first.when.node).to be_a(parse(clause).class), clause
+    end
+  end
+
+  it 'evaluates a combinator in a WHEN clause' do
+    node = parse('CASE true WHEN a OR b THEN 1 WHEN a = b AND NOT a THEN 2 END')
+    expect(node.value('a' => false, 'b' => true)).to eq(1)
+    expect(node.value('a' => false, 'b' => false)).to eq(2)
+  end
+
   it 'evaluates arrays' do
     node = parse('{}')
     expect(node.value).to eq([])
