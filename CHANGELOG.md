@@ -10,8 +10,6 @@
     `[` and `{` (`a[1`, `{1, 2`), a trailing comma (`ABS(2,)`), a missing comma
     between arguments, a parenthesized argument list (`MAX((1, 2))`) and a
     repeated `CASE` keyword (`WHEN WHEN`)
-  - `CASE` accepts `AND`, `OR`, `XOR`, `|`, `&`, `<<` and `>>` in a `WHEN`
-    clause: `CASE x WHEN a OR b THEN 2 END`
   - an empty array can follow another operand: `a = {}`, `MAX(1, {})`. It used
     to absorb the operands before it, which was usually an error but could
     misparse: `ABS(1, {})` was read as `ABS({1})`

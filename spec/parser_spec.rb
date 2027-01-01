@@ -133,16 +133,6 @@ describe Dentaku::Parser do
     expect(node.value).to eq([[1, 2], [3, 4]])
   end
 
-  it 'parses operators of any precedence in CASE clauses' do
-    ['or', '|', '&', '<<', '>>'].each do |op|
-      node = parse("CASE x WHEN a #{op} b THEN 2 ELSE 3 END")
-      expect(node.conditions.length).to eq(1)
-    end
-
-    node = parse('CASE true WHEN a OR b THEN 2 END')
-    expect(node.value('a' => true, 'b' => false)).to eq(2)
-  end
-
   it 'parses an empty array after another operand' do
     expect(parse('a = {}').value('a' => [])).to eq(true)
     expect(parse('{1} + {}').value).to eq([1])
