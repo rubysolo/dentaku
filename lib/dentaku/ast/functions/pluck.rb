@@ -1,4 +1,5 @@
 require_relative './enum'
+require_relative '../../deprecation'
 require_relative '../../exceptions'
 
 module Dentaku
@@ -10,6 +11,11 @@ module Dentaku
 
       def self.max_param_count
         3
+      end
+
+      def initialize(*args)
+        super
+        deprecate_bare_key(@args[1]) if @args[1].is_a?(Identifier)
       end
 
       def validate_identifier(arg)
@@ -42,6 +48,14 @@ module Dentaku
       end
 
       private
+
+      def deprecate_bare_key(key)
+        quoted = String.new(Token.new(:string, key.identifier)).quoted
+        Dentaku.deprecate(
+          "PLUCK(..., #{key.identifier}) will read its key from the variable " \
+          "`#{key.identifier}` in 5.0. Use PLUCK(..., #{quoted}) to keep the current behavior."
+        )
+      end
 
       # BigDecimal#to_s uses scientific notation ("0.15e1"), which would never
       # match a Float or String key.

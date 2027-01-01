@@ -5,6 +5,10 @@
   spaces or capitals can be read: `PLUCK(users, "Full Name")`,
   `PLUCK(items, 1)`. Bare names are still taken as the key itself, even when a
   variable of the same name is bound (#388, thanks @luojisama)
+- deprecate bare key names in `PLUCK`: in 5.0, `PLUCK(users, age)` will read its
+  key from the variable `age`. Quote the key to keep the current behavior:
+  `PLUCK(users, "age")`. Each bare key warns once per process; set
+  `Dentaku.silence_deprecations = true` to turn the warnings off (#347)
 
 ## [v4.2.2] 2026-12-17
 - `MID` with an offset of `0` now raises `Dentaku::ArgumentError`, like any
