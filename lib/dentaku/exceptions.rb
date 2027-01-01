@@ -52,7 +52,7 @@ module Dentaku
       node_invalid too_few_operands too_many_operands undefined_function
       unprocessed_token unknown_case_token unbalanced_bracket
       unbalanced_parenthesis unknown_grouping_token not_implemented_token_category
-      invalid_statement
+      invalid_statement nesting_too_deep
     ].freeze
 
     def self.for(reason, **meta)
@@ -94,6 +94,8 @@ module Dentaku
         "Not implemented for tokens of category #{meta[:token_category]}"
       when :invalid_statement
         "Invalid statement"
+      when :nesting_too_deep
+        "Expression is nested too deeply"
       end
     end
   end

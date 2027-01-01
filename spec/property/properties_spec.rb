@@ -6,6 +6,7 @@ return if Gem.ruby_version < Gem::Version.new('3.3')
 
 require 'spec_helper'
 require 'dentaku'
+require_relative '../support/shunting_yard_parser'
 require 'pbt'
 require 'date'
 require 'time'
@@ -203,6 +204,51 @@ RSpec.describe 'dentaku properties' do
       arr: [{ v: 7 }, { v: 11 }],
       obj: { k: 13 }
     }
+  end
+
+  # the Pratt parser must build the same AST as the parser it replaced
+  describe 'equivalence with the shunting-yard parser' do
+    def structure(node)
+      case node
+      when Dentaku::AST::Node
+        [node.class, (node.instance_variables - %i[@pure @prunable]).map { |v| [v, structure(node.instance_variable_get(v))] }]
+      when Dentaku::Token then [node.category, node.value]
+      when Array then node.map { |n| structure(n) }
+      else node
+      end
+    end
+
+    def outcome(parser, tokens)
+      structure(parser.new(tokens, function_registry: registry).parse)
+    rescue Dentaku::Error
+      :rejected
+    end
+
+    let(:registry) { Dentaku::AST::FunctionRegistry.new }
+
+    it 'builds the same AST for well-formed expressions' do
+      Pbt.assert(num_runs: scaled_runs(5)) do
+        Pbt.property(Pbt.one_of(numeric_expr(3), bool_expr(3))) do |expr|
+          tokens = Dentaku::Tokenizer.new.tokenize(expr)
+          expected = outcome(Dentaku::ShuntingYardParser, tokens)
+          raise "ASTs differ for #{expr}" unless expected == :rejected || outcome(Dentaku::Parser, tokens) == expected
+        end
+      end
+    end
+
+    it 'never builds a different AST for arbitrary token sequences' do
+      Pbt.assert(num_runs: scaled_runs(5)) do
+        Pbt.property(token_fuzz_string) do |input|
+          tokens = begin
+            Dentaku::Tokenizer.new.tokenize(input)
+          rescue Dentaku::TokenizerError
+            next
+          end
+          asts = [Dentaku::ShuntingYardParser, Dentaku::Parser].map { |parser| outcome(parser, tokens) }
+          raise "ASTs differ for #{input}" unless asts.include?(:rejected) || asts.uniq.one?
+        end
+      end
+    end
   end
 
   describe 'PrintVisitor and parser round-trip' do

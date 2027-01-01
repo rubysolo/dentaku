@@ -133,7 +133,49 @@ describe Dentaku::Parser do
     expect(node.value).to eq([[1, 2], [3, 4]])
   end
 
+  it 'parses operators of any precedence in CASE clauses' do
+    ['or', '|', '&', '<<', '>>'].each do |op|
+      node = parse("CASE x WHEN a #{op} b THEN 2 ELSE 3 END")
+      expect(node.conditions.length).to eq(1)
+    end
+
+    node = parse('CASE true WHEN a OR b THEN 2 END')
+    expect(node.value('a' => true, 'b' => false)).to eq(2)
+  end
+
+  it 'parses an empty array after another operand' do
+    expect(parse('a = {}').value('a' => [])).to eq(true)
+    expect(parse('{1} + {}').value).to eq([1])
+    expect(parse('COUNT(1, {})').value).to eq(2)
+  end
+
   context 'invalid expression' do
+    it 'rejects operators that are not between their operands' do
+      ['1 2 +', '+ 1 2', 'a b =', '{1 2', '{1 2}', '2 2 ['].each do |expression|
+        expect { parse(expression) }.to raise_error(Dentaku::ParseError), expression
+      end
+    end
+
+    it 'rejects operands with no comma or operator between them' do
+      expect { parse('MAX(1 2)') }.to raise_error(Dentaku::ParseError, 'Invalid statement')
+      expect { parse('IF(true 1, 2)') }.to raise_error(Dentaku::ParseError, 'Invalid statement')
+    end
+
+    it 'reports an arity error against the function that has it' do
+      expect { parse('1 + ABS()') }.to raise_error(Dentaku::ParseError, /Abs has too few operands \(given 0, expected 1\)/)
+      expect { parse('1 + ABS(1, 2)') }.to raise_error(Dentaku::ParseError, /Abs has too many operands \(given 2, expected 1\)/)
+    end
+
+    it 'raises a parse error when nesting exhausts the stack' do
+      tokens = Dentaku::Tokenizer.new.tokenize('(1)')
+      tokens = [tokens[0]] * 100_000 + [tokens[1]] + [tokens[2]] * 100_000
+
+      expect { described_class.new(tokens).parse }.to raise_error(Dentaku::ParseError, /nested too deeply/)
+      expect {
+        Fiber.new { described_class.new(tokens).parse }.resume
+      }.to raise_error(Dentaku::ParseError, /nested too deeply/)
+    end
+
     it 'raises a parse error for bad math' do
       expect {
         parse("5 * -")

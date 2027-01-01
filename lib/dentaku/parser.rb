@@ -1,6 +1,9 @@
 require_relative './ast'
 
 module Dentaku
+  # A Pratt (precedence climbing) parser. `prefix` parses whatever can start an
+  # expression; `expression` then extends it for as long as the operators that
+  # follow bind at least as tightly as `min_precedence`.
   class Parser
     AST_OPERATIONS = {
       add:      AST::Addition,
@@ -29,278 +32,214 @@ module Dentaku
       not:      AST::Not,
     }.freeze
 
-    attr_reader :input, :output, :operations, :arities, :case_sensitive
+    LITERALS = {
+      numeric:  AST::Numeric,
+      string:   AST::String,
+      logical:  AST::Logical,
+      datetime: AST::DateTime,
+    }.freeze
+
+    attr_reader :input, :case_sensitive
 
     def initialize(tokens, options = {})
-      @input             = tokens.dup
-      @output            = []
-      @operations        = options.fetch(:operations, [])
-      @arities           = options.fetch(:arities, [])
+      @input             = tokens
+      @position          = 0
       @function_registry = options.fetch(:function_registry, nil)
       @case_sensitive    = options.fetch(:case_sensitive, false)
-      @skip_indices      = []
-    end
-
-    def consume(count = 2)
-      operation = operations.pop
-      fail! :invalid_statement if operation.nil?
-      fail! :unbalanced_parenthesis if operation == AST::Grouping
-
-      output_size = output.length
-      args_size = operation.arity || count
-      min_size = operation.arity || operation.min_param_count || count
-      max_size = operation.arity || operation.max_param_count || count
-
-      if output_size < min_size || args_size < min_size
-        expected = min_size == max_size ? min_size : min_size..max_size
-        fail! :too_few_operands, operation: operation, expected: expected, actual: output_size
-      end
-
-      if (output_size > max_size && operations.empty?) || args_size > max_size
-        expected = min_size == max_size ? min_size : min_size..max_size
-        fail! :too_many_operands, operation: operation, expected: expected, actual: output_size
-      end
-
-      args = []
-      if operation == AST::Array && output.empty?
-        # special case: empty array literal '{}'
-        output.push(operation.new)
-      else
-        fail! :invalid_statement if output_size < args_size
-        args = Array.new(args_size) { output.pop }.reverse
-        output.push operation.new(*args)
-      end
-
-      if operation.respond_to?(:callback) && !operation.callback.nil?
-        operation.callback.call(args)
-      end
-    rescue ::ArgumentError => e
-      raise if e.is_a?(Dentaku::ArgumentError)
-      raise Dentaku::ArgumentError.for(:invalid_value), e.message
-    rescue NodeError => e
-      raise ParseError.for(:node_invalid, operation: operation, operand: e.operand, expected: e.expected, actual: e.actual), e.message
     end
 
     def parse
       return AST::Nil.new if input.empty?
 
-      i = 0
-      while i < input.length
-        if @skip_indices.include?(i)
-          i += 1
-          next
-        end
+      node = expression
+      unexpected!(peek) if peek
+      node
+    rescue SystemStackError
+      # the parser recurses, and how deep it can go depends on the caller's
+      # stack (a Fiber's is much smaller than a Thread's)
+      fail! :nesting_too_deep
+    end
 
-        token = input[i]
-        lookahead = input[i + 1]
-        process_token(token, lookahead, i)
-        i += 1
+    def function_registry
+      @function_registry ||= AST::FunctionRegistry.new
+    end
+
+    private
+
+    def expression(min_precedence = 0)
+      left = prefix(advance)
+
+      while (token = peek)
+        case token.category
+        when :operator, :comparator, :combinator
+          op = operation(token).resolve_class(input[@position + 1])
+          break if op.prefix? || op.precedence < min_precedence
+
+          advance
+          left = op.arity == 1 ? build(op, left) : build(op, left, right_operand(op))
+        when :access
+          break unless token.value == :lbracket
+
+          advance
+          index = expression
+          expect(:access, :rbracket, :unbalanced_bracket)
+          left = build(AST::Access, left, index)
+        when :member_access
+          advance
+          left = AST::MemberAccess.new(left, token.value, case_sensitive: case_sensitive)
+        else
+          break
+        end
       end
 
-      consume while operations.any?
+      left
+    end
 
-      fail! :invalid_statement unless output.count == 1
+    def right_operand(op)
+      too_few_operands!(op, 1) if peek.nil?
+      expression(op.right_associative? ? op.precedence : op.precedence + 1)
+    end
 
-      output.first
+    def prefix(token)
+      fail! :invalid_statement if token.nil?
+
+      literal = LITERALS[token.category]
+      return literal.new(token) if literal
+
+      case token.category
+      when :identifier
+        AST::Identifier.new(token, case_sensitive: case_sensitive)
+      when :null
+        AST::Nil.new
+      when :operator, :comparator, :combinator
+        prefix_operator(token)
+      when :function
+        function_call(token)
+      when :grouping
+        unexpected!(token) unless token.open?
+        node = expression
+        expect(:grouping, :close, :unbalanced_parenthesis)
+        node
+      when :array
+        unexpected!(token) unless token.value == :array_start
+        build(AST::Array, *list(:array, :array_end, :unbalanced_bracket))
+      when :case
+        fail! :unprocessed_token, token_name: token.value unless token.value == :open
+        case_expression
+      when :access
+        unexpected!(token)
+      else
+        fail! :not_implemented_token_category, token_category: token.category
+      end
+    end
+
+    def prefix_operator(token)
+      op = operation(token)
+      too_few_operands!(op, peek ? 1 : 0) unless op.prefix?
+      too_few_operands!(op, 0) if peek.nil?
+      build(op, expression(op.precedence + 1))
+    end
+
+    def function_call(token)
+      func = function_registry.get(token.value)
+      fail! :undefined_function, function_name: token.value if func.nil?
+
+      expect(:grouping, :open, :unbalanced_parenthesis)
+      args = list(:grouping, :close, :unbalanced_parenthesis)
+      check_arity!(func, args.length)
+      build(func, *args)
+    end
+
+    # comma-separated expressions up to and including the closing token
+    def list(category, closer, unbalanced)
+      items = []
+      return items if accept(category, closer)
+
+      loop do
+        items << expression
+        break unless accept(:grouping, :comma)
+      end
+      expect(category, closer, unbalanced)
+      items
+    end
+
+    def case_expression
+      nodes = [build(AST::CaseSwitchVariable, expression)]
+
+      while accept(:case, :when)
+        condition = build(AST::CaseWhen, expression)
+        expect(:case, :then, :invalid_statement)
+        nodes << build(AST::CaseConditional, condition, build(AST::CaseThen, expression))
+      end
+      fail! :invalid_statement if nodes.length == 1
+
+      nodes << build(AST::CaseElse, expression) if accept(:case, :else)
+      expect(:case, :close, :invalid_statement)
+      build(AST::Case, *nodes)
+    end
+
+    def build(node_class, *args)
+      node = node_class.new(*args)
+      node_class.callback&.call(args) if node_class.respond_to?(:callback)
+      node
+    rescue ::ArgumentError => e
+      raise if e.is_a?(Dentaku::ArgumentError)
+      raise Dentaku::ArgumentError.for(:invalid_value), e.message
+    rescue NodeError => e
+      raise ParseError.for(:node_invalid, operation: node_class, operand: e.operand, expected: e.expected, actual: e.actual), e.message
+    end
+
+    def check_arity!(func, actual)
+      min = func.arity || func.min_param_count
+      max = func.arity || func.max_param_count
+      return if actual.between?(min, max)
+
+      fail! actual < min ? :too_few_operands : :too_many_operands,
+            operation: func, expected: min == max ? min : min..max, actual: actual
     end
 
     def operation(token)
       AST_OPERATIONS.fetch(token.value)
     end
 
-    def function(token)
-      function_registry.get(token.value)
+    def peek
+      input[@position]
     end
 
-    def function_registry
-      @function_registry ||= Dentaku::AST::FunctionRegistry.new
+    def advance
+      token = input[@position]
+      @position += 1
+      token
     end
 
-    private
-
-    def process_token(token, lookahead, index)
-      case token.category
-      when :datetime      then output << AST::DateTime.new(token)
-      when :numeric       then output << AST::Numeric.new(token)
-      when :logical       then output << AST::Logical.new(token)
-      when :string        then output << AST::String.new(token)
-      when :identifier    then output << AST::Identifier.new(token, case_sensitive: case_sensitive)
-      when :operator, :comparator, :combinator
-        handle_operator(token, lookahead)
-      when :null
-        output << AST::Nil.new
-      when :function
-        handle_function(token)
-      when :case
-        handle_case(token)
-      when :access
-        handle_access(token)
-      when :member_access
-        handle_member_access(token)
-      when :array
-        handle_array(token)
-      when :grouping
-        handle_grouping(token, lookahead, index)
-      else
-        fail! :not_implemented_token_category, token_category: token.category
-      end
+    def accept(category, value)
+      token = peek
+      advance if token && token.category == category && token.value == value
     end
 
-    def handle_operator(token, lookahead)
-      op_class = operation(token).resolve_class(lookahead)
-      if op_class.prefix?
-        # nothing to fold: the operand comes after
-      elsif op_class.right_associative?
-        consume while operations.last && operations.last < AST::Operation && op_class.precedence < operations.last.precedence
-      else
-        consume while operations.last && operations.last < AST::Operation && op_class.precedence <= operations.last.precedence
-      end
-      operations.push op_class
+    # an operand where a closer belongs (`max(1 2)`) is a missing operator or
+    # comma; only the end of input or another closer is an unbalanced pair
+    def expect(category, value, unbalanced)
+      return if accept(category, value)
+
+      fail!(peek.nil? || closer?(peek) ? unbalanced : :invalid_statement, token: peek)
     end
 
-    def handle_function(token)
-      func = function(token)
-      fail! :undefined_function, function_name: token.value if func.nil?
-      arities.push 0
-      operations.push func
+    def closer?(token)
+      token.close? || %i[rbracket array_end].include?(token.value)
     end
 
-    def handle_case(token)
-      if token.value == :open
-        # Start a new CASE context.
-        operations.push AST::Case
-        arities.push(0)
-        return
-      end
-
-      # We always operate on the innermost (most recent) CASE on the stack.
-      case_index = operations.rindex(AST::Case)
-      fail! :unprocessed_token, token_name: token.value if case_index.nil?
-      token_index = case_index + 1
-
-      case token.value
-      when :close
-        # Finalize any trailing THEN/ELSE expression still on the stack.
-        if operations[token_index] == AST::CaseThen
-          consume_until(AST::Case)
-          operations.push(AST::CaseConditional)
-          consume(2)
-          arities[-1] += 1
-        elsif operations[token_index] == AST::CaseElse
-          consume_until(AST::Case)
-          arities[-1] += 1
+    def unexpected!(token)
+      reason =
+        if token.close? then :unbalanced_parenthesis
+        elsif closer?(token) then :unbalanced_bracket
+        else :invalid_statement
         end
-        fail! :unprocessed_token, token_name: token.value unless operations.last == AST::Case
-        consume(arities.pop.succ)
-
-      when :when
-        if operations[token_index] == AST::CaseThen
-          # Close out previous WHEN/THEN pair.
-          consume_until([AST::CaseWhen, AST::Case])
-          operations.push(AST::CaseConditional)
-          consume(2)
-          arities[-1] += 1
-        elsif operations[token_index].nil? || operations[token_index] < AST::Operation
-          # First WHEN: fold any operators pending from an unparenthesized
-          # switch expression, then finalize the switch variable.
-          consume_until(AST::Case)
-          operations.push(AST::CaseSwitchVariable)
-          consume
-        end
-        operations.push(AST::CaseWhen)
-
-      when :then
-        if operations[token_index] == AST::CaseWhen
-          consume_until([AST::CaseThen, AST::Case])
-        end
-        operations.push(AST::CaseThen)
-
-      when :else
-        if operations[token_index] == AST::CaseThen
-          consume_until(AST::Case)
-          operations.push(AST::CaseConditional)
-          consume(2)
-          arities[-1] += 1
-        end
-        operations.push(AST::CaseElse)
-
-      else
-        fail! :unknown_case_token, token_name: token.value
-      end
+      fail! reason, token: token
     end
 
-    def consume_until(target)
-      matcher =
-        case target
-        when Array then ->(op) { target.include?(op) }
-        else ->(op) { op == target }
-        end
-
-      consume while operations.any? && !matcher.call(operations.last)
-    end
-
-    def handle_access(token)
-      case token.value
-      when :lbracket
-        operations.push AST::Access
-
-      when :rbracket
-        consume while operations.any? && operations.last != AST::Access
-        fail! :unbalanced_bracket, token: token unless operations.last == AST::Access
-        consume
-      end
-    end
-
-    # the tokenizer only emits a member access after a complete operand, so
-    # the operand it applies to is on top of the output stack
-    def handle_member_access(token)
-      fail! :invalid_statement if output.empty?
-
-      output << AST::MemberAccess.new(output.pop, token.value, case_sensitive: case_sensitive)
-    end
-
-    def handle_array(token)
-      case token.value
-      when :array_start
-        operations.push AST::Array
-        arities.push 0
-
-      when :array_end
-        consume while operations.any? && operations.last != AST::Array
-        fail! :unbalanced_bracket, token: token unless operations.last == AST::Array
-        consume(arities.pop.succ)
-      end
-    end
-
-    def handle_grouping(token, lookahead, token_index)
-      case token.value
-      when :open
-        if lookahead && lookahead.value == :close
-          # empty grouping (e.g. function with zero arguments) — we trigger consume later
-          # skip to the end
-          @skip_indices << token_index + 1
-          arities.pop
-          consume(0)
-        else
-          operations.push AST::Grouping
-        end
-
-      when :close
-        consume while operations.any? && operations.last != AST::Grouping
-        lparen = operations.pop
-        fail! :unbalanced_parenthesis, token: token unless lparen == AST::Grouping
-        if operations.last && operations.last < AST::Function
-          consume(arities.pop.succ)
-        end
-
-      when :comma
-        fail! :invalid_statement if arities.empty?
-        arities[-1] += 1
-        consume while operations.any? && operations.last != AST::Grouping && operations.last != AST::Array
-
-      else
-        fail! :unknown_grouping_token, token_name: token.value
-      end
+    def too_few_operands!(op, actual)
+      fail! :too_few_operands, operation: op, expected: op.arity || 2, actual: actual
     end
 
     def fail!(reason, **meta)
