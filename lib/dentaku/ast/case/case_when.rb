@@ -1,6 +1,6 @@
 module Dentaku
   module AST
-    class CaseWhen < Operation
+    class CaseWhen < Node
       attr_reader :node
 
       def initialize(node)
@@ -37,7 +37,6 @@ module Dentaku
 
       private
 
-      # bypasses Operation's binary initialize, so left/right are unset
       def compute_pure?
         @node.pure?
       end

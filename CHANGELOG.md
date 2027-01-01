@@ -9,6 +9,8 @@
   key from the variable `age`. Quote the key to keep the current behavior:
   `PLUCK(users, "age")`. Each bare key warns once per process; set
   `Dentaku.silence_deprecations = true` to turn the warnings off (#347)
+- a `WHEN` clause can use `AND`, `OR`, `XOR`, `|`, `&`, `<<` and `>>` without
+  parentheses: `CASE x WHEN a OR b THEN 2 END` raised `ParseError` (#392)
 
 ## [v4.2.2] 2026-12-17
 - `MID` with an offset of `0` now raises `Dentaku::ArgumentError`, like any
