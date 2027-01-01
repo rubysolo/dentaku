@@ -1,4 +1,5 @@
 require_relative './enum'
+require_relative '../../deprecation'
 require_relative '../../exceptions'
 
 module Dentaku

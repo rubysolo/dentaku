@@ -67,10 +67,17 @@ describe Dentaku::AST::Pluck do
       Dentaku.instance_variable_get(:@issued_deprecations).clear
     end
 
-    it 'warns with a replacement that reads the same key' do
+    it 'warns with the normalized key as the replacement' do
       expect { calculator.ast('PLUCK(users, Age)') }.to output(
         /PLUCK\(\.\.\., age\) .* variable `age` in 5\.0\. Use PLUCK\(\.\.\., "age"\)/
       ).to_stderr
+    end
+
+    it 'suggests a replacement that returns the same result' do
+      users = [{ "age" => 27, "Age" => 1 }]
+      bare = nil
+      expect { bare = calculator.evaluate!('PLUCK(users, Age)', users: users) }.to output(/"age"/).to_stderr
+      expect(calculator.evaluate!('PLUCK(users, "age")', users: users)).to eq(bare)
     end
 
     it 'preserves case in the replacement when case sensitive' do

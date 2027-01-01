@@ -376,6 +376,7 @@ as the key itself, but this is deprecated: in 5.0 it will be a variable holding
 the key. Bare names are downcased unless the calculator is case sensitive, so
 `PLUCK(hashes, Age)` becomes `PLUCK(hashes, "age")`. Each bare key warns once per
 process; set `Dentaku.silence_deprecations = true` to turn the warnings off.
+Formulas warn when they are parsed, so ASTs restored with `load_cache` do not.
 
 #### Member access
 
