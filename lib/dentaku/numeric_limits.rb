@@ -11,6 +11,9 @@ module Dentaku
   module NumericLimits
     MAX_DIGITS = 10_000
 
+    # `{1} * n` repeats the array n times
+    MAX_REPEATED_ELEMENTS = 1_000_000
+
     LOG10_2 = Math.log10(2)
 
     class << self
@@ -23,6 +26,8 @@ module Dentaku
           (value.bit_length * LOG10_2).ceil
         when ::BigDecimal
           value.finite? ? [value.exponent, value.n_significant_digits].max : 0
+        when ::Rational
+          [digits(value.numerator), digits(value.denominator)].max
         else
           0
         end
@@ -40,6 +45,8 @@ module Dentaku
 
       # base ** exponent has about |exponent| times as many digits as base
       def check_power!(base, exponent)
+        # subtracting dates gives a Rational
+        return check_power!([base.numerator.abs, base.denominator].max, exponent) if base.is_a?(::Rational)
         return unless base.is_a?(::Integer) || base.is_a?(::BigDecimal)
         return unless exponent.is_a?(::Numeric) && exponent.real?
         return if base.zero? || base.abs == 1
@@ -57,6 +64,14 @@ module Dentaku
         return if value.zero? || bits <= 0
 
         check_digits!((value.bit_length + bits) * LOG10_2)
+      end
+
+      def check_repeat!(array, count)
+        return unless array.is_a?(::Array) && count.is_a?(::Numeric) && count.real?
+        return unless array.length * count > MAX_REPEATED_ELEMENTS
+
+        raise Dentaku::ArgumentError.for(:invalid_value, actual: count),
+              "Array would have more than #{MAX_REPEATED_ELEMENTS} elements"
       end
 
       private

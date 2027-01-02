@@ -39,6 +39,22 @@
   for them: a shift by infinity or NaN, `LOG` with no arguments or more than two,
   `LDEXP` with an exponent out of range, and `DURATION` with a unit that isn't a
   bare name (`DURATION(1, "day")`)
+- `XOR(...)`, `ANY(...)`, `ALL(...)`, and a `CASE` or `{...}[i]` that gives a
+  boolean can be used beside `AND`, `OR` and `NOT` in a formula with no
+  variables: `XOR(true, false) AND true` raised `ParseError`
+- `ROUNDUP` and `ROUNDDOWN` accept a negative precision for a number of days from
+  subtracting dates: `ROUNDUP(2024-03-01 - 2024-01-01, -1)` raised a plain
+  `ArgumentError`
+- infinity, NaN and very large numbers no longer raise plain Ruby errors from `%`,
+  date arithmetic, `DURATION`, `x[i]`, `MAX`, `MIN`, `ROUND`, `ROUNDUP`,
+  `ROUNDDOWN`, `LEFT`, `RIGHT` and `MID`. These raise `Dentaku::ArgumentError`, so
+  `evaluate` returns `nil`. `CASE` and `SWITCH` treat a date and NaN as different
+- the 10,000-digit limit covers `^` on a number of days from subtracting dates:
+  `(2024-03-01 - 2024-01-01) ^ 1000000000000` could use up the process's memory
+- multiplying an array by a number repeats it up to a limit of 1,000,000 elements:
+  `{1} * 1000000000000` could use up the process's memory
+- math functions raise `Dentaku::ArgumentError` instead of returning `NaN` for a
+  number too large for a float, such as `SIN(1e400)`
 
 ## [v4.2.2] 2026-12-17
 - `MID` with an offset of `0` now raises `Dentaku::ArgumentError`, like any
