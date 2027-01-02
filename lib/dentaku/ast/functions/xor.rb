@@ -12,10 +12,6 @@ module Dentaku
         Float::INFINITY
       end
 
-      def type
-        :logical
-      end
-
       def value(context = {})
         if @args.empty?
           raise Dentaku::ArgumentError.for(

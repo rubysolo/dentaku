@@ -3,10 +3,6 @@ require_relative './enum'
 module Dentaku
   module AST
     class Any < Enum
-      def type
-        :logical
-      end
-
       def value(context = {})
         collection      = Array(@args[0].value(context))
         item_identifier = @args[1].identifier

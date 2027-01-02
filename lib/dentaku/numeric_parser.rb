@@ -64,7 +64,7 @@ module Dentaku
 
       # For lengths and offsets, which Ruby's methods only accept up to the size
       # of a C long, and precisions, which are limited to a C int (bits: 31)
-      def ensure_integer!(value, bits: 62)
+      def ensure_integer!(value, bits: 63)
         integer = ensure_numeric!(value).to_i
         return integer if integer.bit_length <= bits
 

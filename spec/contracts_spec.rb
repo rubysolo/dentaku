@@ -110,7 +110,12 @@ describe 'evaluation contracts' do
     'ROUNDDOWN(2024-03-01 - 2024-01-01, -3)'  => 0,
     'CASE date WHEN nan THEN 1 ELSE 2 END'    => 2,
     'SWITCH(date, nan, 1, 2)'                 => 2,
-    'LEFT("hi", 3000000000)'                  => 'hi'
+    'IF(false, XOR(true, false), 5) + 1'      => 6,
+    '-IF(false, ALL({1}, x, x > 0), 5)'       => -5,
+    'ROUNDDOWN(5, -3000000000)'               => 0,
+    'LEFT("hi", 9223372036854775807)'         => 'hi',
+    'RIGHT("hi", 9223372036854775807)'        => 'hi',
+    'MID("hi", 1, 9223372036854775807)'       => 'hi'
   }.each do |formula, expected|
     it "evaluates #{formula}" do
       expect(calculator.evaluate!(formula, date: Date.new(2024, 1, 1), nan: Float::NAN)).to eq(expected)
