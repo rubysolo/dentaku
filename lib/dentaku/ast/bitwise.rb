@@ -46,8 +46,9 @@ module Dentaku
       private
 
       def check_operands!(left_value, right_value)
-        # String#<< and Array#<< append in place, modifying the caller's data
-        unless left_value.is_a?(::Integer)
+        # String#<< and Array#<< append in place, modifying the caller's data.
+        # Date#<< returns a new date, that many months earlier
+        unless left_value.is_a?(::Integer) || left_value.is_a?(::Date)
           raise Dentaku::ArgumentError.for(:incompatible_type, actual: left_value, expected: ::Integer),
                 "#{self.class} requires integer operands, but got #{left_value.class}"
         end

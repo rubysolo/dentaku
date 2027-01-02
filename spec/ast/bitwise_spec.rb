@@ -8,6 +8,11 @@ describe Dentaku::AST::BitwiseShiftLeft do
     expect(calculator.evaluate!('x << 3', x: 5)).to eq(40)
   end
 
+  it 'moves a date back by months' do
+    expect(calculator.evaluate!('x << 1', x: Date.new(2027, 3, 15))).to eq(Date.new(2027, 2, 15))
+    expect(calculator.evaluate!('2027-03-15 << 1').to_date).to eq(Date.new(2027, 2, 15))
+  end
+
   # Ruby's String#<< and Array#<< append in place
   { 'a string' => 'hi', 'a numeric string' => '5', 'an array' => [1, 2] }.each do |type, value|
     it "rejects #{type} without modifying it" do

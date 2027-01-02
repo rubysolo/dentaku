@@ -26,8 +26,8 @@
   `NaN` or a meaningless number, or raised a plain `ZeroDivisionError` that
   `evaluate` didn't rescue (#393, thanks @muhammadrauf786). The README now says
   that it takes the x values first, the reverse of Excel
-- `<<` only accepts an integer on its left. With a string or array it appended to
-  the value in place, modifying the caller's data or a stored variable: after
+- `<<` no longer accepts a string or array on its left. It appended to the value
+  in place, modifying the caller's data or a stored variable: after
   evaluating `x << 65`, an `x` of `"hi"` was `"hiA"`. It now raises
   `Dentaku::ArgumentError`
 
