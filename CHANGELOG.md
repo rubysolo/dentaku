@@ -30,6 +30,9 @@
   in place, modifying the caller's data or a stored variable: after
   evaluating `x << 65`, an `x` of `"hi"` was `"hiA"`. It now raises
   `Dentaku::ArgumentError`
+- `LOG` raises `Dentaku::MathDomainError` for a base of `0` or `1`, where the
+  logarithm is undefined: `LOG(8, 1)` returned `NaN` and `LOG(8, 0)` returned
+  `-0.0`
 
 ## [v4.2.2] 2026-12-17
 - `MID` with an offset of `0` now raises `Dentaku::ArgumentError`, like any

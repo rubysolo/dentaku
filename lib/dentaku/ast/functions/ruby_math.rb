@@ -36,6 +36,9 @@ module Dentaku
       end
 
       def self.call(*args)
+        # Ruby divides by the log of the base, giving NaN, an infinity or -0.0
+        raise Math::DomainError if @name == :log && [0, 1].include?(args[1])
+
         @implementation.call(*args)
       rescue Math::DomainError => _e
         raise Dentaku::MathDomainError.new(name, args)
