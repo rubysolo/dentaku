@@ -39,6 +39,8 @@
   for them: a shift by infinity or NaN, `LOG` with no arguments or more than two,
   `LDEXP` with an exponent out of range, and `DURATION` with a unit that isn't a
   bare name (`DURATION(1, "day")`)
+- `solve!` raises an error from inside `MAP`, `ANY` or `ALL` when the formula has
+  no variables: `solve!(a: 'MAP({1, 0}, x, 1 / x)')` returned `[1, nil]` (#390)
 
 ## [v4.2.2] 2026-12-17
 - `MID` with an offset of `0` now raises `Dentaku::ArgumentError`, like any

@@ -87,6 +87,14 @@ RSpec.describe Dentaku::BulkExpressionSolver do
       expect(solver.solve!).to eq(x: 6, y: 12) # x = 6 by the time y is calculated
     end
 
+    it "raises an error from a loop in a formula without variables" do
+      %w(MAP FILTER ANY ALL).each do |function|
+        expect {
+          calculator.solve!(a: "#{function}({0, 1}, x, 1 / x > 0)")
+        }.to raise_error(Dentaku::ZeroDivisionError)
+      end
+    end
+
     describe "when a key being solved is also stored in memory" do
       it "gives formulas the solved value regardless of key order" do
         calculator.store(discount: 20, foo: 20)

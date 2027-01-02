@@ -14,6 +14,10 @@ module Dentaku
       def evaluate(*args, &block)
         @calculator.evaluate!(*args, &block)
       end
+
+      def mode
+        :strict
+      end
     end
 
     class PermissiveEvaluator
@@ -25,6 +29,10 @@ module Dentaku
       def evaluate(*args, &block)
         handler = block || ->(_expr, ex) { @block.call(ex) }
         @calculator.evaluate(*args, &handler)
+      end
+
+      def mode
+        :permissive
       end
     end
 
@@ -138,7 +146,7 @@ module Dentaku
       case ast
       when Array then ast.map { |a| fact_value(a) }
       when Hash then ast.transform_values { |a| fact_value(a) }
-      else ast.value
+      else ast.value("__evaluation_mode" => evaluator.mode)
       end
     end
 
