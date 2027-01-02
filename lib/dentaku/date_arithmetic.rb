@@ -15,6 +15,7 @@ module Dentaku
       when Numeric
         @base + duration
       when Dentaku::AST::Duration::Value
+        validate_duration(duration)
         case @base
         when Time
           change_datetime(@base.to_datetime, duration.unit, duration.value).to_time
@@ -29,7 +30,7 @@ module Dentaku
       raise
     rescue ::TypeError => e
       raise Dentaku::ArgumentError.for(:incompatible_type, actual: duration, expected: @base.class), e.message
-    rescue ::ArgumentError => e
+    rescue ::ArgumentError, ::RangeError => e
       raise Dentaku::ArgumentError.for(:invalid_value, actual: duration, expected: 'date or time'), e.message
     end
 
@@ -38,6 +39,7 @@ module Dentaku
       when Date, DateTime, Numeric, Time
         @base - duration
       when Dentaku::AST::Duration::Value
+        validate_duration(duration)
         case @base
         when Time
           change_datetime(@base.to_datetime, duration.unit, -duration.value).to_time
@@ -54,11 +56,18 @@ module Dentaku
       raise
     rescue ::TypeError => e
       raise Dentaku::ArgumentError.for(:incompatible_type, actual: duration, expected: @base.class), e.message
-    rescue ::ArgumentError => e
+    rescue ::ArgumentError, ::RangeError => e
       raise Dentaku::ArgumentError.for(:invalid_value, actual: duration, expected: 'date or time'), e.message
     end
 
     private
+
+    def validate_duration(duration)
+      return if duration.value.is_a?(Numeric)
+
+      raise Dentaku::ArgumentError.for(:incompatible_type, actual: duration.value, expected: Numeric),
+        "DURATION() requires a numeric value"
+    end
 
     def change_datetime(base, unit, value)
       case unit

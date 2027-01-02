@@ -62,6 +62,17 @@ module Dentaku
           "'#{value || value.class}' is not coercible to numeric"
       end
 
+      # For lengths and offsets, which Ruby's methods only accept up to the size
+      # of a C long, and precisions, which are limited to a C int (bits: 31)
+      def ensure_integer!(value, bits: 62)
+        integer = ensure_numeric!(value).to_i
+        return integer if integer.bit_length <= bits
+
+        raise Dentaku::ArgumentError.for(:invalid_value, actual: value, expected: Integer), "#{value} is out of range"
+      rescue ::FloatDomainError, ::RangeError
+        raise Dentaku::ArgumentError.for(:invalid_value, actual: value, expected: Integer)
+      end
+
       def ensure_numeric(value)
         ensure_numeric!(value)
       rescue Dentaku::ArgumentError

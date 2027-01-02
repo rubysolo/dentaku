@@ -6,15 +6,18 @@ module Dentaku
   # Shared by ROUNDUP (:ceil) and ROUNDDOWN (:floor).
   module DirectedRounding
     def self.call(numeric, precision, direction)
-      precision = NumericParser.ensure_numeric!(precision || 0).to_i
+      precision = NumericParser.ensure_integer!(precision || 0, bits: 31)
       numeric = NumericParser.ensure_numeric!(numeric)
       # Float#ceil(digits) works on the binary value, so 0.07.ceil(2) is 0.08;
       # going through the shortest decimal form rounds the number as written
       decimal = numeric.is_a?(Float) ? BigDecimal(numeric.to_s) : numeric
 
+      # Rational#ceil builds 10**precision
+      NumericLimits.check_digits!(precision.abs) if numeric.is_a?(Rational)
+
       # Integer#ceil(-n) builds 10**n in one uninterruptible C call, even when
       # the answer is 0, so a precision past the number's digits is answered here
-      if precision < 0 && -precision > BigDecimal(decimal).exponent
+      if precision < 0 && -precision > exponent(decimal)
         return beyond_digits(numeric, precision, direction)
       end
 
@@ -24,6 +27,12 @@ module Dentaku
     rescue ::FloatDomainError => e
       raise Dentaku::ArgumentError.for(:invalid_value, actual: numeric, expected: 'finite number'), e.message
     end
+
+    def self.exponent(numeric)
+      # a Rational (from subtracting dates, say) can't be converted exactly
+      numeric.is_a?(Rational) ? numeric.truncate.abs.digits.length : BigDecimal(numeric).exponent
+    end
+    private_class_method :exponent
 
     # |numeric| < 10**-precision, so the result is 0 or ±10**-precision
     def self.beyond_digits(numeric, precision, direction)
