@@ -52,8 +52,14 @@ describe Dentaku::SyntaxDeprecation do
     expect { calculator.evaluate!('ABS(-2,)') }.not_to output.to_stderr
   end
 
-  it 'shortens long formulas' do
-    expect { calculator.ast("#{'1 + ' * 200}ABS(2,)") }.to output(/in `.{200}\.\.\.`$/).to_stderr
+  it 'prints the formula on one line' do
+    expect { calculator.ast("1 +\n  ABS(2,)") }.to output(/in `1 \+ ABS\(2,\)`\n\z/).to_stderr
+  end
+
+  it 'accepts function tokens whose raw value is not a string' do
+    function = Dentaku::Token.new(:function, :abs, :abs)
+    tokens = [function, *token_stream(:open, 1, :close)]
+    expect(described_class.new(tokens, Dentaku::AST::FunctionRegistry.new).problem).to be_nil
   end
 
   it 'can be silenced' do

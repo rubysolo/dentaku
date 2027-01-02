@@ -19,8 +19,7 @@ module Dentaku
       problem = new(tokens, function_registry).problem
       return unless problem
 
-      text = expression.to_s
-      text = "#{text[0, 200]}..." if text.length > 200
+      text = expression.to_s.gsub(/[[:space:][:cntrl:]]+/, ' ')
       Dentaku.deprecate("5.0 will not accept this formula as written: #{problem} in `#{text}`")
     end
 
@@ -177,8 +176,9 @@ module Dentaku
       "missing operator or comma before `#{text(token)}`"
     end
 
+    # a custom scanner may give its tokens a raw value that isn't a String
     def text(token)
-      token.to_s.strip
+      token.to_s.to_s.strip
     end
   end
 end
