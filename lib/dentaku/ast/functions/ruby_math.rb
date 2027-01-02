@@ -39,7 +39,15 @@ module Dentaku
         # Ruby divides by the log of the base, giving NaN, an infinity or -0.0
         raise Math::DomainError if @name == :log && [0, 1].include?(args[1])
 
-        @implementation.call(*args)
+        result = @implementation.call(*args)
+        # a number too large for a Float becomes infinity: SIN(1e400)
+        if result.is_a?(Float) && result.nan? && args.all?(&:finite?)
+          raise Dentaku::ArgumentError.for(:invalid_value, function_name: name.upcase), "#{name.upcase}() argument is out of range"
+        end
+
+        result
+      rescue Dentaku::Error
+        raise
       rescue Math::DomainError => _e
         raise Dentaku::MathDomainError.new(name, args)
       rescue ::ArgumentError

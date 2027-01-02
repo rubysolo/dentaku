@@ -208,6 +208,12 @@ module Dentaku
       def self.precedence
         20
       end
+
+      private
+
+      def check_operands!(l, r)
+        Dentaku::NumericLimits.check_repeat!(l, r)
+      end
     end
 
     class Division < Arithmetic
@@ -257,7 +263,7 @@ module Dentaku
         r = decimal(cast(right.value(context)))
         raise Dentaku::ZeroDivisionError if r.zero?
 
-        cast(cast(left.value(context)) % r)
+        calculate(left.value(context), r)
       end
     end
 

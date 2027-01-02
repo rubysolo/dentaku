@@ -26,6 +26,8 @@
   `NaN` or a meaningless number, or raised a plain `ZeroDivisionError` that
   `evaluate` didn't rescue (#393, thanks @muhammadrauf786). The README now says
   that it takes the x values first, the reverse of Excel
+- `solve!` raises an error from inside `MAP`, `ANY` or `ALL` when the formula has
+  no variables: `solve!(a: 'MAP({1, 0}, x, 1 / x)')` returned `[1, nil]` (#390)
 - `<<` no longer accepts a string or array on its left. It appended to the value
   in place, modifying the caller's data or a stored variable: after
   evaluating `x << 65`, an `x` of `"hi"` was `"hiA"`. It now raises
@@ -39,8 +41,22 @@
   for them: a shift by infinity or NaN, `LOG` with no arguments or more than two,
   `LDEXP` with an exponent out of range, and `DURATION` with a unit that isn't a
   bare name (`DURATION(1, "day")`)
-- `solve!` raises an error from inside `MAP`, `ANY` or `ALL` when the formula has
-  no variables: `solve!(a: 'MAP({1, 0}, x, 1 / x)')` returned `[1, nil]` (#390)
+- `XOR(...)`, `ANY(...)`, `ALL(...)`, and a `CASE` or `{...}[i]` that gives a
+  boolean can be used beside `AND`, `OR` and `NOT` in a formula with no
+  variables: `XOR(true, false) AND true` raised `ParseError`
+- `ROUNDUP` and `ROUNDDOWN` accept a negative precision for a number of days from
+  subtracting dates: `ROUNDUP(2024-03-01 - 2024-01-01, -1)` raised a plain
+  `ArgumentError`
+- infinity, NaN and very large numbers no longer raise plain Ruby errors from `%`,
+  date arithmetic, `DURATION`, `x[i]`, `MAX`, `MIN`, `ROUND`, `ROUNDUP`,
+  `ROUNDDOWN`, `LEFT`, `RIGHT` and `MID`. These raise `Dentaku::ArgumentError`, so
+  `evaluate` returns `nil`. `CASE` and `SWITCH` treat a date and NaN as different
+- the 10,000-digit limit covers `^` on a number of days from subtracting dates:
+  `(2024-03-01 - 2024-01-01) ^ 1000000000000` could use up the process's memory
+- multiplying an array by a number repeats it up to a limit of 1,000,000 elements:
+  `{1} * 1000000000000` could use up the process's memory
+- math functions raise `Dentaku::ArgumentError` instead of returning `NaN` for a
+  number too large for a float, such as `SIN(1e400)`
 
 ## [v4.2.2] 2026-12-17
 - `MID` with an offset of `0` now raises `Dentaku::ArgumentError`, like any

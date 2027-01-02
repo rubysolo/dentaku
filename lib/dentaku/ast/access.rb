@@ -52,7 +52,7 @@ module Dentaku
         end
 
         structure[index]
-      rescue ::TypeError => e
+      rescue ::TypeError, ::RangeError => e
         raise Dentaku::ArgumentError.for(:incompatible_type, actual: index), e.message
       end
 

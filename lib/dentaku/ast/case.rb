@@ -30,6 +30,13 @@ module Dentaku
         Float::INFINITY
       end
 
+      # Date#== raises when it's given NaN
+      def self.match?(candidate, value)
+        candidate == value
+      rescue ::ArgumentError
+        false
+      end
+
       def initialize(*nodes)
         @switch = nodes.shift
 
@@ -53,7 +60,7 @@ module Dentaku
         remembered(context) do
           switch_value = @switch.value(context)
           @conditions.each do |condition|
-            if condition.when.value(context) == switch_value
+            if Case.match?(condition.when.value(context), switch_value)
               return condition.then.value(context)
             end
           end
@@ -70,7 +77,7 @@ module Dentaku
         return all_dependencies(context) if static_mode?(context) || !prunable?
 
         switch_value = @switch.value(context)
-        matched = @conditions.find { |condition| condition.when.value(context) == switch_value }
+        matched = @conditions.find { |condition| Case.match?(condition.when.value(context), switch_value) }
         branch = matched ? matched.then : @else
         branch_deps = matched ? matched.then.dependencies(context) : else_dependencies(context)
         settle_from(context, branch) if branch && branch_deps.empty? && branch.pure?
