@@ -40,6 +40,7 @@ describe 'numeric size limits' do
     rejects('1 << 40000.0')
     rejects('1 << 4e4')
     rejects('1 << x', x: Float::INFINITY)
+    rejects('1 << x', x: Complex(2**64, 0))
   end
 
   it 'rejects a right shift by a negative count whose result would be too long' do
