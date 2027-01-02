@@ -54,6 +54,8 @@ describe Dentaku::Calculator do
     expect(calculator.evaluate("x > 5% AND y", x: 0.2, y: true)).to eq(true)
     expect(calculator.evaluate("x < 5% || y", x: 0.2, y: false)).to eq(false)
     expect(calculator.evaluate("x > 5% xor y", x: 0.2, y: true)).to eq(false)
+    expect(calculator.evaluate("x > 5% or (y)", x: 0.01, y: true)).to eq(true)
+    expect(calculator.evaluate("5 % `or` + 1", or: 3)).to eq(3)
   end
 
   describe 'evaluate' do

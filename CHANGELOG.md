@@ -11,6 +11,10 @@
   `Dentaku.silence_deprecations = true` to turn the warnings off (#347)
 - a `WHEN` clause can use `AND`, `OR`, `XOR`, `|`, `&`, `<<` and `>>` without
   parentheses: `CASE x WHEN a OR b THEN 2 END` raised `ParseError` (#392)
+- a percentage can be followed by `AND`, `OR`, `XOR`, `&&` or `||`:
+  `x > 5% AND y` raised `ParseError`, and `x > 5% OR (y)` was read as `5`
+  modulo a call to the `OR` function. A variable named `and`, `or` or `xor`
+  now needs backticks right after `%` (#387, thanks @vikashagarwal)
 
 ## [v4.2.2] 2026-12-17
 - `MID` with an offset of `0` now raises `Dentaku::ArgumentError`, like any
