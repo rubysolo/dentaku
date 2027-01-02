@@ -246,7 +246,7 @@ Operator, function, and keyword names are case-insensitive, you can use `AND`, `
 | `ABS`       | Absolute value                                                          | `ABS(-5)` => `5`<br>`ABS(5)` => `5`                                                       |
 | `AVG`       | Arithmetic mean of arguments                                            | `AVG(1, 2)` => `1.5`<br>`AVG({1, 2})` => `1.5`                                            |
 | `COUNT`     | Length of a single array/string argument, otherwise number of arguments | `COUNT(1, 2, 3)` => `3`<br>`COUNT({4, 5})` => `2`<br>`COUNT("foo")` => `3`                |
-| `INTERCEPT` | y-intercept of the linear regression of two equal-length arrays         | `INTERCEPT({1, 2, 3, 4, 5}, {3, 4, 6, 7, 9})` => `1.3`                                    |
+| `INTERCEPT` | y-intercept of the linear regression of two equal-length arrays, x values first (Excel takes the y values first) | `INTERCEPT({1, 2, 3, 4, 5}, {3, 4, 6, 7, 9})` => `1.3`                                    |
 | `MAX`       | Largest argument                                                        | `MAX(3, 1, 2)` => `3`<br>`MAX({3, 1, 2})` => `3`                                          |
 | `MIN`       | Smallest argument                                                       | `MIN(3, 1, 2)` => `1`<br>`MIN({3, 1, 2})` => `1`                                          |
 | `MUL`       | Product of arguments                                                    | `MUL(2, 3, 4)` => `24`<br>`MUL({2, 3, 4})` => `24`                                        |

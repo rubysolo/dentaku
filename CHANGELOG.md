@@ -21,6 +21,11 @@
   `CASE` keyword, the wrong number of arguments in a nested call, and `{}` after
   another value (`ABS(1, {})`). They still work in 4.x; each one warns once per
   process, and `Dentaku.silence_deprecations = true` turns the warnings off
+- `INTERCEPT` raises `Dentaku::ArgumentError` when there is no line to fit:
+  both arrays empty, a single point, or x values that are all equal. It returned
+  `NaN` or a meaningless number, or raised a plain `ZeroDivisionError` that
+  `evaluate` didn't rescue (#393, thanks @muhammadrauf786). The README now says
+  that it takes the x values first, the reverse of Excel
 
 ## [v4.2.2] 2026-12-17
 - `MID` with an offset of `0` now raises `Dentaku::ArgumentError`, like any
