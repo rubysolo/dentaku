@@ -1,6 +1,26 @@
 # Change Log
 
 ## [UNRELEASED]
+- **breaking (5.0):** the parser is now a Pratt parser. Precedence and
+  associativity are unchanged, so well-formed formulas parse as before. The
+  differences are:
+  - operators must sit between their operands: `1 2 +` was evaluated as `3` and
+    `{1 2` as an array, and both now raise `Dentaku::ParseError`
+  - other malformed formulas that were sometimes accepted also raise: unclosed
+    `[` and `{` (`a[1`, `{1, 2`), a trailing comma (`ABS(2,)`), a missing comma
+    between arguments, a parenthesized argument list (`MAX((1, 2))`) and a
+    repeated `CASE` keyword (`WHEN WHEN`)
+  - an empty array can follow another operand: `a = {}`, `MAX(1, {})`. It used
+    to absorb the operands before it, which was usually an error but could
+    misparse: `ABS(1, {})` was read as `ABS({1})`
+  - some malformed formulas raise `ParseError` with a different `reason` or
+    message; the wrong number of arguments is now reported against the function
+    that has it
+  - `Dentaku::Parser` no longer has `output`, `operations` or `arities`, as
+    readers or options
+  - the parser is recursive, so nesting is limited by the stack (over a
+    thousand levels in a thread, 150 or more in a `Fiber`). Past
+    that it raises `ParseError` with the reason `:nesting_too_deep`
 - `PLUCK` accepts a quoted string or numeric literal as its key, so keys with
   spaces or capitals can be read: `PLUCK(users, "Full Name")`,
   `PLUCK(items, 1)`. Bare names are still taken as the key itself, even when a
