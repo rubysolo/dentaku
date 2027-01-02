@@ -51,6 +51,9 @@ describe Dentaku::Calculator do
     expect(calculator.evaluate("(400/60%)*1").round(2)).to eq (666.67)
     expect(calculator.evaluate("60% * 1").round(2)).to eq (0.60)
     expect(calculator.evaluate("50% + 50%")).to eq (1.0)
+    expect(calculator.evaluate("x > 5% AND y", x: 0.2, y: true)).to eq(true)
+    expect(calculator.evaluate("x < 5% || y", x: 0.2, y: false)).to eq(false)
+    expect(calculator.evaluate("x > 5% xor y", x: 0.2, y: true)).to eq(false)
   end
 
   describe 'evaluate' do
