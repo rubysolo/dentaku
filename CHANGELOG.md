@@ -26,6 +26,8 @@
   `NaN` or a meaningless number, or raised a plain `ZeroDivisionError` that
   `evaluate` didn't rescue (#393, thanks @muhammadrauf786). The README now says
   that it takes the x values first, the reverse of Excel
+- `solve!` raises an error from inside `MAP`, `ANY` or `ALL` when the formula has
+  no variables: `solve!(a: 'MAP({1, 0}, x, 1 / x)')` returned `[1, nil]` (#390)
 - `<<` no longer accepts a string or array on its left. It appended to the value
   in place, modifying the caller's data or a stored variable: after
   evaluating `x << 65`, an `x` of `"hi"` was `"hiA"`. It now raises
