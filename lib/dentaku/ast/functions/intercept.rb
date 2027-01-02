@@ -20,6 +20,14 @@ Dentaku::AST::Function.register(:intercept, :list, ->(*args) {
   x_values = x_values.map { |arg| Dentaku::NumericParser.ensure_numeric!(arg) }
   y_values = y_values.map { |arg| Dentaku::NumericParser.ensure_numeric!(arg) }
 
+  # compared directly because rounding can give equal values a nonzero variance
+  if x_values.all? { |x| x == x_values.first }
+    raise Dentaku::ArgumentError.for(
+        :invalid_value,
+        function_name: 'INTERCEPT'
+    ), 'INTERCEPT() requires at least two different x values'
+  end
+
   x_avg = x_values.sum / n
   y_avg = y_values.sum / n
 
