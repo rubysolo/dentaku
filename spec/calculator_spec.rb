@@ -993,6 +993,17 @@ describe Dentaku::Calculator do
       expect(calculator.evaluate('asin(2)')).to be_nil
       expect { calculator.evaluate!('asin(2)') }.to raise_error(Dentaku::MathDomainError)
     end
+
+    it 'raises a math error for a LOG base of 0 or 1' do
+      ['LOG(1, 1)', 'LOG(8, 1)', 'LOG(0, 1)', 'LOG(8, 1.0)', 'LOG(8, "1")', 'LOG(8, 0)', 'LOG(0, 0)'].each do |formula|
+        expect { calculator.evaluate!(formula) }.to raise_error(Dentaku::MathDomainError), formula
+        expect(calculator.evaluate(formula)).to be_nil, formula
+      end
+
+      expect(calculator.evaluate!('LOG(8, 2)')).to eq(3)
+      expect(calculator.evaluate!('LOG(8, 0.5)')).to eq(-3)
+      expect(calculator.evaluate!('LOG(1)')).to eq(0)
+    end
   end
 
   describe 'disable_cache' do
