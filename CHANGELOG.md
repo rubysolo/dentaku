@@ -15,6 +15,12 @@
   `x > 5% AND y` raised `ParseError`, and `x > 5% OR (y)` was read as `5`
   modulo a call to the `OR` function. A variable named `and`, `or` or `xor`
   now needs backticks right after `%` (#387, thanks @vikashagarwal)
+- deprecate malformed formulas that 5.0 will reject or read differently: a
+  trailing comma (`ABS(2,)`), an unclosed `[` or `{` (`a[1`), a missing operator
+  or comma (`1 2 +`), a parenthesized argument list (`MAX((1, 2))`), a repeated
+  `CASE` keyword, the wrong number of arguments in a nested call, and `{}` after
+  another value (`ABS(1, {})`). They still work in 4.x; each one warns once per
+  process, and `Dentaku.silence_deprecations = true` turns the warnings off
 
 ## [v4.2.2] 2026-12-17
 - `MID` with an offset of `0` now raises `Dentaku::ArgumentError`, like any
