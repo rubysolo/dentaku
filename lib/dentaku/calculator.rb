@@ -4,6 +4,7 @@ require 'dentaku/exceptions'
 require 'dentaku/flat_hash'
 require 'dentaku/parser'
 require 'dentaku/string_casing'
+require 'dentaku/syntax_deprecation'
 require 'dentaku/token'
 require 'dentaku/humanize_visitor'
 
@@ -175,6 +176,7 @@ module Dentaku
 
         tokens = tokenizer.tokenize(expression, options)
         Parser.new(tokens, options).parse.tap do |node|
+          SyntaxDeprecation.check(expression, tokens, @function_registry)
           @ast_cache[expression] = node if cache_ast?
         end
       }
