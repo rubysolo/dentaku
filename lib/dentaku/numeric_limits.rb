@@ -48,8 +48,10 @@ module Dentaku
         check_digits!(magnitude * exponent.abs, base.class)
       end
 
+      # bits is how far left: negate the count of a right shift. Ruby also
+      # accepts counts that aren't integers, such as 1e10
       def check_shift!(value, bits)
-        return unless value.is_a?(::Integer) && bits.is_a?(::Integer)
+        return unless value.is_a?(::Integer) && bits.is_a?(::Numeric) && bits.real?
         return if value.zero? || bits <= 0
 
         check_digits!((value.bit_length + bits) * LOG10_2)

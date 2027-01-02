@@ -42,6 +42,13 @@ module Dentaku
         @implementation.call(*args)
       rescue Math::DomainError => _e
         raise Dentaku::MathDomainError.new(name, args)
+      rescue ::ArgumentError
+        # only LOG gets here: the parser checks functions with a fixed arity
+        raise Dentaku::ArgumentError.for(
+          :wrong_number_of_arguments, function_name: name.upcase, expected: 1..2, actual: args.length
+        )
+      rescue RangeError => e
+        raise Dentaku::ArgumentError.for(:invalid_value, function_name: name.upcase), "#{name.upcase}() #{e.message}"
       end
 
       def value(context = {})

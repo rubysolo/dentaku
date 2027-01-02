@@ -37,6 +37,11 @@ module Dentaku
 
       def value(context = {})
         value_node, unit_node = *@args
+        unless unit_node.is_a?(Identifier)
+          raise Dentaku::ArgumentError.for(:invalid_value, function_name: 'DURATION'),
+                'DURATION() requires a unit: day, month or year, without quotes'
+        end
+
         Value.new(value_node.value(context), unit_node.identifier)
       end
 
