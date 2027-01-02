@@ -18,6 +18,9 @@ module Dentaku
       rescue TypeError
         raise Dentaku::ArgumentError.for(:incompatible_type, actual: right_value, expected: Integer),
               "#{self.class} requires integer operands, but got #{right_value.class}"
+      rescue RangeError # includes FloatDomainError, for infinity and NaN
+        raise Dentaku::ArgumentError.for(:invalid_value, actual: right_value, expected: ::Integer),
+              "#{self.class} requires integer operands, but got #{right_value}"
       end
 
       private
@@ -60,6 +63,13 @@ module Dentaku
     class BitwiseShiftRight < Bitwise
       def operator
         :>>
+      end
+
+      private
+
+      # a right shift by a negative count is a left shift
+      def check_operands!(left_value, right_value)
+        Dentaku::NumericLimits.check_shift!(left_value, -right_value) if right_value.is_a?(::Numeric)
       end
     end
   end

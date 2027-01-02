@@ -37,6 +37,24 @@ describe 'numeric size limits' do
   it 'rejects a left shift whose result would be too long' do
     rejects('1 << 40000')
     rejects('1 << 10000000000')
+    rejects('1 << 40000.0')
+    rejects('1 << 4e4')
+    rejects('1 << x', x: Float::INFINITY)
+    rejects('1 << x', x: Complex(2**64, 0))
+  end
+
+  it 'rejects a right shift by a negative count whose result would be too long' do
+    rejects('1 >> -40000')
+    rejects('1 >> -4e4')
+    rejects('1 >> x', x: -2**64)
+    rejects('1 >> x', x: -Float::INFINITY)
+  end
+
+  it 'accepts shifts that stay within the limit' do
+    expect(calculator.evaluate!('1 >> -3')).to eq(8)
+    expect(calculator.evaluate!('1 << 3.0')).to eq(8)
+    expect(calculator.evaluate!('0 >> x', x: -2**64)).to eq(0)
+    expect(calculator.evaluate!('8 >> x', x: 2**64)).to eq(0)
   end
 
   it 'rejects arithmetic results that grow past the limit' do

@@ -1,6 +1,20 @@
 require 'spec_helper'
 require 'dentaku'
 
+describe Dentaku::AST::Bitwise do
+  let(:calculator) { Dentaku::Calculator.new }
+
+  it 'rejects shift counts that are not finite' do
+    ['1 << x', '1 >> x', '0 << x', 'd >> x'].each do |formula|
+      [Float::INFINITY, -Float::INFINITY, Float::NAN, BigDecimal('NaN')].each do |x|
+        data = { x: x, d: Date.new(2027, 3, 15) }
+        expect { calculator.evaluate!(formula, data) }.to raise_error(Dentaku::ArgumentError), "#{formula} #{x}"
+        expect(calculator.evaluate(formula, data)).to be_nil
+      end
+    end
+  end
+end
+
 describe Dentaku::AST::BitwiseShiftLeft do
   let(:calculator) { Dentaku::Calculator.new }
 

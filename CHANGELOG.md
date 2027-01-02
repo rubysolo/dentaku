@@ -33,6 +33,12 @@
 - `LOG` raises `Dentaku::MathDomainError` for a base of `0` or `1`, where the
   logarithm is undefined: `LOG(8, 1)` returned `NaN` and `LOG(8, 0)` returned
   `-0.0`
+- the 10,000-digit limit covers every shift. `1 >> -10000000000` and `1 << 1e10`
+  skipped it and could use up the process's memory
+- more errors are raised as `Dentaku::ArgumentError`, so `evaluate` returns `nil`
+  for them: a shift by infinity or NaN, `LOG` with no arguments or more than two,
+  `LDEXP` with an exponent out of range, and `DURATION` with a unit that isn't a
+  bare name (`DURATION(1, "day")`)
 
 ## [v4.2.2] 2026-12-17
 - `MID` with an offset of `0` now raises `Dentaku::ArgumentError`, like any

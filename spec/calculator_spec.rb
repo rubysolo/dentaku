@@ -584,6 +584,13 @@ describe Dentaku::Calculator do
       expect(calculator.evaluate!('value - 7200', { value: value })).to eq(Time.local(2023, 7, 13, 8, 42, 11))
     end
 
+    it 'does not accept a unit that is not a name' do
+      ['duration(1, "day")', 'duration(1, 2)', 'duration(1, a + b)'].each do |formula|
+        expect { calculator.evaluate!(formula) }.to raise_error(Dentaku::ArgumentError, /requires a unit/)
+        expect(calculator.evaluate(formula)).to be_nil
+      end
+    end
+
     it 'does not accept unknown durations' do
       expect { calculator.evaluate!('duration(1, foo)') }.to raise_error(Dentaku::ArgumentError, /is not a valid duration unit/)
       expect { calculator.evaluate!('duration(1, ay)') }.to raise_error(Dentaku::ArgumentError, /is not a valid duration unit/)
@@ -992,6 +999,22 @@ describe Dentaku::Calculator do
     it 'properly handles a Math::DomainError' do
       expect(calculator.evaluate('asin(2)')).to be_nil
       expect { calculator.evaluate!('asin(2)') }.to raise_error(Dentaku::MathDomainError)
+    end
+
+    it 'raises an argument error for the wrong number of arguments to LOG' do
+      { 'LOG()' => 0, 'LOG(8, 2, 2)' => 3 }.each do |formula, count|
+        expect { calculator.evaluate!(formula) }.to raise_error(
+          Dentaku::ArgumentError, "LOG() has the wrong number of arguments (given #{count}, expected 1..2)"
+        )
+        expect(calculator.evaluate(formula)).to be_nil
+      end
+
+      expect(calculator.evaluate!('IF(true, 1, LOG(8, 2, 2))')).to eq(1)
+    end
+
+    it 'raises an argument error for an argument out of range' do
+      expect { calculator.evaluate!('LDEXP(1, x)', x: Float::INFINITY) }.to raise_error(Dentaku::ArgumentError)
+      expect(calculator.evaluate('LDEXP(1, 1e400)')).to be_nil
     end
 
     it 'raises a math error for a LOG base of 0 or 1' do
